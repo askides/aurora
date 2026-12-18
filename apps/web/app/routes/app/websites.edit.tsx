@@ -21,15 +21,15 @@ import { getTeam } from "~/features/sites/server/members.server";
 import { deleteWebsite, updateWebsite } from "~/features/sites/server/queries.server";
 import { embedSnippet } from "~/features/sites/shared/embed";
 import { MembersCard } from "~/features/sites/ui/members-card";
-import { WebsiteForm, websiteSchema } from "~/features/sites/ui/website-form";
+import { GeneralForm, TrackingForm, websiteSchema } from "~/features/sites/ui/website-form";
 import {
-  Page,
   PageActions,
   PageDescription,
   PageHeader,
   PageHeading,
   PageTitle,
 } from "~/ui/components/page-header";
+import { SettingsPage, useSettingsSection } from "~/ui/components/settings";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -123,6 +123,22 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: true };
   }
 
+  if (formData.get("intent") === "exclusions") {
+    const excludedIps = entriesOf(formData.get("excluded_ips") as string | null);
+    const invalid = invalidIps(excludedIps);
+
+    if (invalid.length > 0) {
+      return { error: `Not an IP address or CIDR range: ${invalid.slice(0, 3).join(", ")}` };
+    }
+
+    await updateWebsite(params.id, {
+      excluded_ips: excludedIps,
+      excluded_paths: entriesOf(formData.get("excluded_paths") as string | null),
+    });
+
+    return { ok: true };
+  }
+
   const parsed = websiteSchema.safeParse({
     name: formData.get("name"),
     url: formData.get("url"),
@@ -133,23 +149,18 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { error: parsed.error.issues[0].message };
   }
 
-  const excludedIps = entriesOf(formData.get("excluded_ips") as string | null);
-  const invalid = invalidIps(excludedIps);
-
-  if (invalid.length > 0) {
-    return { error: `Not an IP address or CIDR range: ${invalid.slice(0, 3).join(", ")}` };
-  }
-
-  const excludedPaths = entriesOf(formData.get("excluded_paths") as string | null);
-
-  await updateWebsite(params.id, {
-    ...parsed.data,
-    excluded_ips: excludedIps,
-    excluded_paths: excludedPaths,
-  });
+  await updateWebsite(params.id, parsed.data);
 
   return { ok: true };
 }
+
+const SECTIONS = [
+  { id: "general", label: "General" },
+  { id: "tracking", label: "Tracking" },
+  { id: "funnels", label: "Funnels" },
+  { id: "import", label: "Import" },
+  { id: "members", label: "Members" },
+] as const;
 
 export default function EditWebsite({ loaderData, actionData }: Route.ComponentProps) {
   const { website, role, selfId, team, imports, funnels, maxFunnels, shareLink, snippet, embed } =
@@ -164,71 +175,86 @@ export default function EditWebsite({ loaderData, actionData }: Route.ComponentP
     }
   }, [actionData]);
 
+  const section = useSettingsSection(SECTIONS);
+  const error = actionData && "error" in actionData ? actionData.error : undefined;
+
   return (
-    <Page>
-      <PageHeader>
-        <PageHeading>
-          <PageTitle>{website.name}</PageTitle>
-          <PageDescription>{website.url}</PageDescription>
-        </PageHeading>
-        <PageActions>
-          <Button variant="outline" render={<Link to={`/websites/${website.id}/analytics`} />}>
-            <ChartLineIcon />
-            View analytics
-          </Button>
-        </PageActions>
-      </PageHeader>
+    <SettingsPage
+      sections={SECTIONS}
+      active={section}
+      header={
+        <PageHeader>
+          <PageHeading>
+            <PageTitle>{website.name}</PageTitle>
+            <PageDescription>{website.url}</PageDescription>
+          </PageHeading>
+          <PageActions>
+            <Button variant="outline" render={<Link to={`/websites/${website.id}/analytics`} />}>
+              <ChartLineIcon />
+              View analytics
+            </Button>
+          </PageActions>
+        </PageHeader>
+      }
+    >
+      {section === "general" && (
+        <>
+          <GeneralForm values={website} error={error} shareLink={shareLink} embed={embed} />
 
-      <WebsiteForm
-        values={website}
-        error={actionData && "error" in actionData ? actionData.error : undefined}
-        shareLink={shareLink}
-        snippet={snippet}
-        embed={embed}
-      />
-
-      <FunnelsCard funnels={funnels} max={maxFunnels} />
-
-      <ImportsCard imports={imports} />
-
-      <MembersCard team={team} role={role} selfId={selfId} site={website.name} />
-
-      {/* Card's default ring is swapped for a destructive border, not stacked with it. */}
-      {role === "owner" && (
-        <Card className="border border-destructive/40 ring-0">
-          <CardHeader>
-            <CardTitle>Danger zone</CardTitle>
-            <CardDescription>
-              Deleting {website.name} removes every pageview recorded for it. This cannot be undone.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex justify-end">
-            <AlertDialog>
-              <AlertDialogTrigger render={<Button variant="destructive" />}>
-                Delete website
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete website</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {website.name} and every pageview recorded for it will be deleted permanently.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <Form method="post">
-                    <input type="hidden" name="intent" value="delete" />
-                    <AlertDialogAction type="submit" variant="destructive" disabled={isDeleting}>
-                      {isDeleting && <Spinner />}
-                      Delete
-                    </AlertDialogAction>
-                  </Form>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </CardContent>
-        </Card>
+          {/* Card's default ring is swapped for a destructive border, not stacked with it. */}
+          {role === "owner" && (
+            <Card className="border border-destructive/40 ring-0">
+              <CardHeader>
+                <CardTitle>Danger zone</CardTitle>
+                <CardDescription>
+                  Deleting {website.name} removes every pageview recorded for it. This cannot be
+                  undone.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex justify-end">
+                <AlertDialog>
+                  <AlertDialogTrigger render={<Button variant="destructive" />}>
+                    Delete website
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete website</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        {website.name} and every pageview recorded for it will be deleted
+                        permanently.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <Form method="post">
+                        <input type="hidden" name="intent" value="delete" />
+                        <AlertDialogAction
+                          type="submit"
+                          variant="destructive"
+                          disabled={isDeleting}
+                        >
+                          {isDeleting && <Spinner />}
+                          Delete
+                        </AlertDialogAction>
+                      </Form>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </CardContent>
+            </Card>
+          )}
+        </>
       )}
-    </Page>
+
+      {section === "tracking" && <TrackingForm values={website} error={error} snippet={snippet} />}
+
+      {section === "funnels" && <FunnelsCard funnels={funnels} max={maxFunnels} error={error} />}
+
+      {section === "import" && <ImportsCard imports={imports} />}
+
+      {section === "members" && (
+        <MembersCard team={team} role={role} selfId={selfId} site={website.name} />
+      )}
+    </SettingsPage>
   );
 }

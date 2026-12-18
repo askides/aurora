@@ -11,7 +11,7 @@ test.describe("importing history", () => {
     page,
     site,
   }) => {
-    await page.goto(`/websites/${site.id}/edit`);
+    await page.goto(`/websites/${site.id}/edit?section=import`);
     await page.getByLabel("CSV files").setInputFiles([
       {
         name: "totals.csv",
@@ -47,7 +47,7 @@ test.describe("importing history", () => {
     await expect(stat(page, "Pageviews")).toHaveText("0");
 
     // Deleting the import takes the figures away again.
-    await page.goto(`/websites/${site.id}/edit`);
+    await page.goto(`/websites/${site.id}/edit?section=import`);
     await page.getByRole("button", { name: /Delete the import/ }).click();
     await expect(page.getByRole("button", { name: /Delete the import/ })).toHaveCount(0);
 
@@ -56,7 +56,7 @@ test.describe("importing history", () => {
   });
 
   test("explains a CSV it cannot read", async ({ page, site }) => {
-    await page.goto(`/websites/${site.id}/edit`);
+    await page.goto(`/websites/${site.id}/edit?section=import`);
     await page.getByLabel("CSV files").setInputFiles({
       name: "nonsense.csv",
       mimeType: "text/csv",
