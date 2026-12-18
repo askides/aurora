@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("~/modules/auth/website-access.server", () => {
+vi.mock("~/features/sites/server/access.server", () => {
   return { requireWebsiteAccess: vi.fn() };
 });
 
-vi.mock("~/modules/analytics/loader.server", () => {
+vi.mock("~/features/analytics/server/loader.server", () => {
   return { loadDashboard: vi.fn() };
 });
 
 const { headers: rootHeaders } = await import("../root");
-const { headers: publicHeaders } = await import("../routes/analytics.public");
+const { headers: publicHeaders } = await import("~/routes/public/analytics.public");
 
 type HeadersArgs = Parameters<typeof rootHeaders>[0];
 

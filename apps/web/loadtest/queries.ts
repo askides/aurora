@@ -15,17 +15,17 @@
  */
 import { parseArgs } from "node:util";
 import { sql } from "drizzle-orm";
-import { loadDashboard } from "~/modules/analytics/loader.server";
+import { loadDashboard } from "~/features/analytics/server/loader.server";
 import {
   BREAKDOWN_DIMENSIONS,
   getWebsiteBreakdown,
   getWebsiteCustomEvents,
   getWebsiteStatistics,
   getWebsiteViewsTimeSeries,
-} from "~/modules/analytics/queries.server";
-import { rolledDays } from "~/modules/analytics/rollup-window";
-import { getRolledUntil } from "~/modules/analytics/rollups.server";
-import { db, reportsDb } from "~/shared/lib/db.server";
+} from "~/features/analytics/server/queries.server";
+import { rolledDays } from "~/features/analytics/server/rollup-window.server";
+import { getRolledUntil } from "~/features/analytics/server/rollups.server";
+import { db, reportsDb } from "~/platform/db/client.server";
 
 const { values: args } = parseArgs({
   options: {

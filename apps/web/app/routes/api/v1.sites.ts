@@ -1,5 +1,5 @@
-import { requireApiUser } from "~/modules/api/auth.server";
-import { getUserWebsites } from "~/modules/websites/queries.server";
+import { requireApiUser } from "~/features/api-keys/server/auth.server";
+import { getUserWebsites } from "~/features/sites/server/queries.server";
 import type { Route } from "./+types/v1.sites";
 
 /** GET /api/v1/sites — the sites the key's owner has. */

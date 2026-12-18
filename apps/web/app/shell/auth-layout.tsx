@@ -1,7 +1,7 @@
 import { CookieIcon, DatabaseIcon, Share2Icon } from "lucide-react";
-import { Logo } from "~/shared/components/logo";
-import { cn } from "~/shared/lib/utils";
 import { ThemeToggle } from "~/shell/theme-toggle";
+import { Logo } from "~/ui/components/logo";
+import { cn } from "~/ui/lib/utils";
 
 /**
  * The two unauthenticated pages — /signin and /signup — share this frame: a
