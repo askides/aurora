@@ -1,3 +1,4 @@
+import { DownloadIcon } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useNavigation, useSearchParams } from "react-router";
 import { DAILY_VISITORS_HINT } from "~/shared/components/metric-hint";
@@ -12,6 +13,8 @@ import {
   trend,
 } from "~/shared/lib/format";
 import { cn } from "~/shared/lib/utils";
+import { buttonVariants } from "~/shared/ui/button";
+import type { ChartMetric } from "../chart";
 import {
   addFilter,
   clearFilters,
@@ -21,12 +24,22 @@ import {
 } from "../filters";
 import type { RangeSelection } from "../range";
 import { bucketsWithin, canonicalTimeZone, isValidTimeZone } from "../timezone";
-import type { Breakdowns, CustomEventRow, Statistics, TimeseriesPoint } from "../types";
+import type {
+  Breakdowns,
+  CustomEventRow,
+  FunnelReport,
+  PropertyBreakdown,
+  Statistics,
+  TimeseriesPoint,
+} from "../types";
+import type { AnnotationItem } from "./annotations";
 import { BreakdownPanel, type OnFilter } from "./breakdown-panel";
 import { FilterBar } from "./filter-bar";
+import { FunnelsPanel } from "./funnels-panel";
 import { GoalsPanel } from "./goals-panel";
 import { BAR_BASIS_HINT } from "./panel";
 import { RangePicker } from "./range-picker";
+import { type SegmentItem, SegmentsMenu } from "./segments-menu";
 import { StatCard } from "./stat-card";
 import { TimeseriesChart } from "./timeseries-chart";
 import { TimezonePicker } from "./timezone-picker";
@@ -52,11 +65,18 @@ export type DashboardData = {
   tz: string;
   /** The dimension filters every figure below was computed under. */
   filters: DimensionFilter[];
+  metric: ChartMetric;
+  compare: boolean;
   stats: Statistics;
   previousStats: Statistics;
   series: TimeseriesPoint[];
   breakdowns: Breakdowns;
   events: CustomEventRow[];
+  properties: PropertyBreakdown[];
+  funnels: FunnelReport[];
+  annotations: AnnotationItem[];
+  /** Whether history imported from another tool is in these figures. */
+  includesImported?: boolean;
 };
 
 /** A window with no sessions has no bounce rate, not a rate of zero over zero. */
@@ -92,7 +112,15 @@ const BOUNCE_HINT =
   "Share of sessions that left after a single pageview. Stated against the previous window in percentage points, since the change between two rates is not itself a rate.";
 
 const SOURCES_HINT =
-  "Where visits came from, counted once each at the pageview that started them — acquisition is a fact about an arrival, not about every page read afterwards. Channel buckets the same arrivals five ways: campaign whenever the link carried utm parameters, then search, social and referral by the referring host, and direct when there was no referrer to read. 'No referrer' on the Referrers tab is that same last group plus any campaign link that arrived without one, which is why the two tabs do not add up the same way. Read Direct as 'no referrer was readable', not as 'typed the address'. A visit also starts fresh after half an hour of inactivity and again at midnight UTC, and someone who then carries on through a link inside the site opens one whose referrer is the site's own previous page — which is discarded as a self-referral. The half-hour restart keeps whatever acquired the visit it continues instead of becoming Direct, so that source is counted twice for the one visit. The midnight restart cannot: the identifier a visit is tracked by rotates then, so there is nothing left to carry it from, and those land in Direct and in 'No referrer' alongside the real arrivals. One consequence to read the Sessions column with: it counts visits that *started* inside this range, while the Sessions tile counts every visit that was active in it — so a visit already running when the range opened is counted by the tile and listed nowhere here, and these rows will always total slightly less than it. " +
+  "Where visits came from, counted once each at the pageview that started them — acquisition is a fact about an arrival, not about every page read afterwards. Channel buckets the same arrivals six ways: AI assistants when the visit came from a chatbot such as ChatGPT or Perplexity (by its host, or by the utm_source tag it adds to its own links), campaign whenever the link otherwise carried utm parameters, then search, social and referral by the referring host, and direct when there was no referrer to read. 'No referrer' on the Referrers tab is that same last group plus any campaign link that arrived without one, which is why the two tabs do not add up the same way. Read Direct as 'no referrer was readable', not as 'typed the address'. A visit also starts fresh after half an hour of inactivity and again at midnight UTC, and someone who then carries on through a link inside the site opens one whose referrer is the site's own previous page — which is discarded as a self-referral. The half-hour restart keeps whatever acquired the visit it continues instead of becoming Direct, so that source is counted twice for the one visit. The midnight restart cannot: the identifier a visit is tracked by rotates then, so there is nothing left to carry it from, and those land in Direct and in 'No referrer' alongside the real arrivals. One consequence to read the Sessions column with: it counts visits that *started* inside this range, while the Sessions tile counts every visit that was active in it — so a visit already running when the range opened is counted by the tile and listed nowhere here, and these rows will always total slightly less than it. " +
+  BAR_BASIS_HINT;
+
+const PROPERTIES_HINT =
+  'The props your goals were reported with, as in aurora("purchase", { props: { plan: "pro" } }). One tab per property, busiest first; each row is a value and how many events carried it, across every goal that used that property. ' +
+  BAR_BASIS_HINT;
+
+const PAGES_HINT =
+  "Top counts every view of a page. Entry counts visits by the page they started on, and Exit by the last page they read inside this range, so a visit still running when the range ends counts its latest page as the exit. Clicking an entry page keeps every page of the visits that started there. " +
   BAR_BASIS_HINT;
 
 const CAMPAIGNS_HINT =
@@ -102,10 +130,29 @@ const CAMPAIGNS_HINT =
 const DURATION_HINT =
   "Time on page summed within a visit, then averaged across the visits that reported one — a five-page visit counts once. Only a page whose unload beacon arrives is timed, and that beacon is refused by many content blockers and never sent for a tab the system closes, so the visits behind this average are a subset of the visits counted beside it — and a subset that under-represents the ones which ended abruptly. Within a visit it is the same gap one step down: a visit that timed two of its five pages contributes two pages of time and still counts once. Stated against the previous window as a difference in time, not a percentage of it.";
 
+const SCROLL_HINT =
+  "How far down the page visitors got, on average: each pageview counts its deepest point as a share of the page's height, and a page that fits on screen counts as read to the bottom. Reported by the same beacon as visit time, so it has the same gaps — views whose beacon was blocked or never sent are left out rather than counted as zero. Filter by a page to see how far that one is read.";
+
+const NO_SCROLL_HINT =
+  "No pageview in this window reported a scroll depth. Pages tracked by a script older than this feature, or whose beacons are blocked, have none.";
+
 const NO_DURATION_HINT =
   "No pageview in this window reported how long it stayed open, so there is no average to show. That is not the same as an average of zero.";
 
-export function AnalyticsDashboard({ data }: { data: DashboardData }) {
+export function AnalyticsDashboard({
+  data,
+  exportPath,
+  segments,
+  editable = segments !== undefined,
+}: {
+  data: DashboardData;
+  /** The site's saved segments; absent on the public dashboard. */
+  segments?: SegmentItem[];
+  /** Whether segments and notes can be saved here: admins and the owner only. */
+  editable?: boolean;
+  /** Where the CSV of this view is served; the current query string is added. */
+  exportPath?: string;
+}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigation = useNavigation();
 
@@ -195,6 +242,32 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
     );
   };
 
+  const onMetricChange = (metric: ChartMetric) => {
+    setSearchParams(
+      (prev) => {
+        prev.set("metric", metric);
+
+        return prev;
+      },
+      { preventScrollReset: true },
+    );
+  };
+
+  const onCompareChange = (compare: boolean) => {
+    setSearchParams(
+      (prev) => {
+        if (compare) {
+          prev.set("compare", "previous");
+        } else {
+          prev.delete("compare");
+        }
+
+        return prev;
+      },
+      { preventScrollReset: true },
+    );
+  };
+
   const onClearFilters = () => {
     setSearchParams(
       (prev) => {
@@ -231,16 +304,40 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
           onChange={onRangeChange}
         />
 
-        <TimezonePicker value={data.tz} onChange={onTimeZoneChange} />
+        <div className="flex items-center gap-2">
+          {segments && (
+            <SegmentsMenu segments={segments} filters={data.filters} editable={editable} />
+          )}
+          {exportPath && (
+            // A plain download link: the CSV is computed from the same query
+            // string the page was, so it holds exactly what is on screen.
+            <a
+              href={`${exportPath}?${searchParams.toString()}`}
+              download
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              <DownloadIcon />
+              Export CSV
+            </a>
+          )}
+          <TimezonePicker value={data.tz} onChange={onTimeZoneChange} />
+        </div>
       </div>
 
       <FilterBar filters={data.filters} onRemove={onRemoveFilter} onClear={onClearFilters} />
+
+      {data.includesImported && (
+        <p className="-mt-2 text-xs text-muted-foreground">
+          Includes history imported from another tool. Filters, hourly charts and every panel but
+          top pages and referrers show tracked data only.
+        </p>
+      )}
 
       <div
         aria-busy={pending}
         className={cn("flex flex-col gap-5 transition-opacity", pending && "opacity-60")}
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <StatCard
             label="Pageviews"
             value={formatCompactNumber(stats.visits)}
@@ -279,22 +376,60 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
             trend={changeOf(stats.avgDuration, previousStats.avgDuration, durationChange)}
             hint={stats.avgDuration === null ? NO_DURATION_HINT : DURATION_HINT}
           />
+          <StatCard
+            label="Scroll depth"
+            value={stats.avgScroll === null ? NO_DATA : formatPercent(stats.avgScroll, 0)}
+            trend={changeOf(stats.avgScroll, previousStats.avgScroll, pointChange)}
+            hint={stats.avgScroll === null ? NO_SCROLL_HINT : SCROLL_HINT}
+          />
         </div>
 
-        <TimeseriesChart data={series} unit={data.unit} />
+        <TimeseriesChart
+          data={series}
+          unit={data.unit}
+          metric={data.metric}
+          compare={data.compare}
+          onMetricChange={onMetricChange}
+          onCompareChange={onCompareChange}
+          annotations={data.annotations}
+          tz={data.tz}
+          editable={editable}
+        />
 
         <div className="grid gap-4 lg:grid-cols-2">
+          {/* Top pages count views; entry and exit pages count visits, once
+              each, at the page they started or ended on. The column header
+              follows each tab's own unit. */}
           <BreakdownPanel
             onFilter={onFilter}
             title="Pages"
-            hint={BAR_BASIS_HINT}
+            hint={PAGES_HINT}
             tabs={[
               {
                 value: "pages",
-                label: "Pages",
+                label: "Top",
+                column: "Page",
                 kind: "page",
                 filter: "page",
                 ...breakdowns.pages,
+              },
+              {
+                value: "entry-pages",
+                label: "Entry",
+                column: "Page",
+                kind: "page",
+                filter: "entry_page",
+                ...breakdowns.entryPages,
+              },
+              {
+                value: "exit-pages",
+                label: "Exit",
+                kind: "page",
+                column: "Page",
+                // No filter: "ended here" needs the whole visit before it can
+                // be answered, which a row predicate cannot ask, and filtering
+                // by the page instead would answer a different question.
+                ...breakdowns.exitPages,
               },
             ]}
           />
@@ -309,7 +444,7 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
               pages reported that engine at 100 and Direct at 400.
 
               Channel leads because it is the answer with no hole in it: every
-              arrival lands in exactly one of five buckets, where a third of the
+              arrival lands in exactly one of six buckets, where a third of the
               referrer list is the visits that arrived without one and can never
               be attributed further. Both tabs count sessions, and the column
               header they share says so. */}
@@ -447,6 +582,31 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
           <div className="lg:col-span-2">
             <GoalsPanel rows={data.events} />
           </div>
+          {data.funnels.length > 0 && (
+            <div className="lg:col-span-2">
+              <FunnelsPanel funnels={data.funnels} />
+            </div>
+          )}
+          {/* Full width like the goals, and only once some event carried a
+              prop: a card that can only ever say "none" is noise on sites that
+              never pass any. One tab per key, values counted in events. */}
+          {data.properties.length > 0 && (
+            <div className="lg:col-span-2">
+              <BreakdownPanel
+                title="Properties"
+                hint={PROPERTIES_HINT}
+                tabs={data.properties.map(({ key, ...breakdown }) => {
+                  return {
+                    value: `prop-${key}`,
+                    label: key,
+                    column: "Value",
+                    kind: "property",
+                    ...breakdown,
+                  };
+                })}
+              />
+            </div>
+          )}
         </div>
       </div>
     </div>

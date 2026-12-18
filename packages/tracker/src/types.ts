@@ -74,6 +74,8 @@ export type DurationPayload = {
   wid: string;
   vid: string;
   duration: number;
+  /** How far down the page the visitor got, in percent of its height, 0-100. */
+  scroll?: number | undefined;
 };
 
 export type EventOptions = {

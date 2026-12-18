@@ -77,8 +77,8 @@ function boundAt(statement: { text: string; params: unknown[] } | undefined, op:
  */
 describe("websites overview", () => {
   // Positional, because drizzle's query builder asks for rowMode: "array" —
-  // id, name, url, is_public, user_id, created_at, updated_at.
-  const site = ["w1", "A", "https://a.dev", false, "u1", new Date(), new Date()];
+  // id, name, url, is_public, excluded_ips, excluded_paths, user_id, created_at, updated_at.
+  const site = ["w1", "A", "https://a.dev", false, [], [], "u1", new Date(), new Date()];
 
   const overviewStatement = () => {
     return statements.find((statement) => {

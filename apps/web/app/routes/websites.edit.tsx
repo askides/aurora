@@ -3,8 +3,24 @@ import { useEffect } from "react";
 import { Form, Link, redirect, useNavigation } from "react-router";
 import { toast } from "sonner";
 import { requireUser } from "~/modules/auth/session.server";
-import { requireWebsiteOwner } from "~/modules/auth/website-access.server";
+import { requireWebsiteRole } from "~/modules/auth/website-access.server";
+import { FunnelsCard } from "~/modules/funnels/components/funnels-card";
+import {
+  createFunnel,
+  deleteFunnel,
+  getFunnels,
+  MAX_FUNNELS,
+} from "~/modules/funnels/queries.server";
+import { parseSteps, stepsProblem } from "~/modules/funnels/steps";
+import { importAction } from "~/modules/imports/actions.server";
+import { ImportsCard } from "~/modules/imports/components/imports-card";
+import { listImports } from "~/modules/imports/queries.server";
+import { entriesOf, invalidIps } from "~/modules/ingest/exclusions.server";
+import { teamAction } from "~/modules/teams/actions.server";
+import { MembersCard } from "~/modules/teams/components/members-card";
+import { getTeam } from "~/modules/teams/queries.server";
 import { WebsiteForm, websiteSchema } from "~/modules/websites/components/website-form";
+import { embedSnippet } from "~/modules/websites/embed";
 import { deleteWebsite, updateWebsite } from "~/modules/websites/queries.server";
 import {
   Page,
@@ -36,30 +52,75 @@ export const meta = () => {
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await requireUser(request);
-  const website = await requireWebsiteOwner(user.id, params.id);
+  const { website, role } = await requireWebsiteRole(user.id, params.id, "admin");
 
   const origin = new URL(request.url).origin;
 
   return {
     website,
+    role,
+    selfId: user.id,
+    team: await getTeam(website),
+    imports: await listImports(website.id),
+    funnels: await getFunnels(website.id),
+    maxFunnels: MAX_FUNNELS,
     shareLink: `${origin}/websites/${website.id}/s/analytics`,
+    embed: embedSnippet(origin, website.id, website.name),
     snippet: `<script async defer src="${origin}/tracker.js" aurora-id="${website.id}"></script>`,
   };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
   const user = await requireUser(request);
-
-  await requireWebsiteOwner(user.id, params.id);
-
+  const { website, role } = await requireWebsiteRole(user.id, params.id, "admin");
   const formData = await request.formData();
+  const origin = new URL(request.url).origin;
 
-  // Ownership is re-checked above, so delete can no longer remove another
-  // user's website the way the old DELETE /websites/:id endpoint allowed.
+  // Admins change settings; deleting the site is the owner's alone.
   if (formData.get("intent") === "delete") {
+    await requireWebsiteRole(user.id, params.id, "owner");
     await deleteWebsite(params.id);
 
     return redirect("/");
+  }
+
+  const imported = await importAction(website.id, formData);
+
+  if (imported) {
+    return imported;
+  }
+
+  const team = await teamAction({ website, role, uid: user.id, origin, formData });
+
+  if (team) {
+    return team;
+  }
+
+  if (formData.get("intent") === "create-funnel") {
+    const name = String(formData.get("funnel_name") ?? "")
+      .trim()
+      .slice(0, 100);
+
+    const steps = parseSteps(String(formData.get("funnel_steps") ?? ""));
+    const problem = name ? stepsProblem(steps) : "A funnel needs a name.";
+
+    if (problem) {
+      return { error: problem };
+    }
+
+    if ((await getFunnels(params.id)).length >= MAX_FUNNELS) {
+      return { error: `A site can have at most ${MAX_FUNNELS} funnels.` };
+    }
+
+    await createFunnel(params.id, name, steps);
+
+    return { ok: true };
+  }
+
+  if (formData.get("intent") === "delete-funnel") {
+    await deleteFunnel(params.id, String(formData.get("funnel") ?? ""));
+
+    return { ok: true };
   }
 
   const parsed = websiteSchema.safeParse({
@@ -72,13 +133,28 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { error: parsed.error.issues[0].message };
   }
 
-  await updateWebsite(params.id, parsed.data);
+  const excludedIps = entriesOf(formData.get("excluded_ips") as string | null);
+  const invalid = invalidIps(excludedIps);
+
+  if (invalid.length > 0) {
+    return { error: `Not an IP address or CIDR range: ${invalid.slice(0, 3).join(", ")}` };
+  }
+
+  const excludedPaths = entriesOf(formData.get("excluded_paths") as string | null);
+
+  await updateWebsite(params.id, {
+    ...parsed.data,
+    excluded_ips: excludedIps,
+    excluded_paths: excludedPaths,
+  });
 
   return { ok: true };
 }
 
 export default function EditWebsite({ loaderData, actionData }: Route.ComponentProps) {
-  const { website, shareLink, snippet } = loaderData;
+  const { website, role, selfId, team, imports, funnels, maxFunnels, shareLink, snippet, embed } =
+    loaderData;
+
   const navigation = useNavigation();
   const isDeleting = navigation.formData?.get("intent") === "delete";
 
@@ -108,42 +184,51 @@ export default function EditWebsite({ loaderData, actionData }: Route.ComponentP
         error={actionData && "error" in actionData ? actionData.error : undefined}
         shareLink={shareLink}
         snippet={snippet}
+        embed={embed}
       />
 
+      <FunnelsCard funnels={funnels} max={maxFunnels} />
+
+      <ImportsCard imports={imports} />
+
+      <MembersCard team={team} role={role} selfId={selfId} site={website.name} />
+
       {/* Card's default ring is swapped for a destructive border, not stacked with it. */}
-      <Card className="border border-destructive/40 ring-0">
-        <CardHeader>
-          <CardTitle>Danger zone</CardTitle>
-          <CardDescription>
-            Deleting {website.name} removes every pageview recorded for it. This cannot be undone.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex justify-end">
-          <AlertDialog>
-            <AlertDialogTrigger render={<Button variant="destructive" />}>
-              Delete website
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete website</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {website.name} and every pageview recorded for it will be deleted permanently.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <Form method="post">
-                  <input type="hidden" name="intent" value="delete" />
-                  <AlertDialogAction type="submit" variant="destructive" disabled={isDeleting}>
-                    {isDeleting && <Spinner />}
-                    Delete
-                  </AlertDialogAction>
-                </Form>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </CardContent>
-      </Card>
+      {role === "owner" && (
+        <Card className="border border-destructive/40 ring-0">
+          <CardHeader>
+            <CardTitle>Danger zone</CardTitle>
+            <CardDescription>
+              Deleting {website.name} removes every pageview recorded for it. This cannot be undone.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex justify-end">
+            <AlertDialog>
+              <AlertDialogTrigger render={<Button variant="destructive" />}>
+                Delete website
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete website</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {website.name} and every pageview recorded for it will be deleted permanently.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <Form method="post">
+                    <input type="hidden" name="intent" value="delete" />
+                    <AlertDialogAction type="submit" variant="destructive" disabled={isDeleting}>
+                      {isDeleting && <Spinner />}
+                      Delete
+                    </AlertDialogAction>
+                  </Form>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </CardContent>
+        </Card>
+      )}
     </Page>
   );
 }

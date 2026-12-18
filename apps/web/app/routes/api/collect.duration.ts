@@ -58,7 +58,7 @@ export async function action({ request }: Route.ActionArgs) {
     return corsJson({ message: parsed.error.issues[0].message }, 422, origin);
   }
 
-  const { wid, vid, duration } = parsed.data;
+  const { wid, vid, duration, scroll } = parsed.data;
   const website = await getWebsite(wid);
 
   if (!website) {
@@ -93,6 +93,10 @@ export async function action({ request }: Route.ActionArgs) {
       .update(events)
       .set({
         duration: sql`greatest(coalesce(${events.duration}, 0), ${duration})`,
+        // Only ever deepens, like the duration: beacons can arrive out of order.
+        ...(scroll === undefined
+          ? {}
+          : { scroll_depth: sql`greatest(coalesce(${events.scroll_depth}, 0), ${scroll})` }),
       })
       .where(
         and(

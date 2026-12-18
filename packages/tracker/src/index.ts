@@ -1,3 +1,4 @@
+import { autoOptions, listen, NOT_FOUND } from "./auto";
 import { boundProps, boundRevenue, clamp, normalizePath, readUtm } from "./payload";
 import { send } from "./transport";
 import type { AuroraApi, EventOptions, Utm } from "./types";
@@ -328,6 +329,27 @@ guard(() => {
     return;
   }
 
+  /**
+   * The site owner's own browser, opted out by hand from the console
+   * (`localStorage.aurora_ignore = "true"`, as the settings page explains).
+   * Read and never written: this script still stores nothing on anyone's
+   * device. Wrapped because storage access throws in sandboxed frames and
+   * with cookies blocked, and that must not cost a visitor their pageview.
+   */
+  let ignored = false;
+
+  try {
+    ignored = window.localStorage.getItem("aurora_ignore") === "true";
+  } catch {
+    // No storage to read is the same as no flag.
+  }
+
+  if (ignored) {
+    install(inert);
+
+    return;
+  }
+
   let collectUrl = "";
   let durationUrl = "";
 
@@ -366,6 +388,9 @@ guard(() => {
   let since = 0;
   let counting = false;
   let reported = 0;
+  /** The deepest the visitor has scrolled on this view, and the last depth sent. */
+  let depth = 0;
+  let sentDepth = 0;
   let landed = false;
   let ready = false;
   let scheduled = false;
@@ -415,6 +440,25 @@ guard(() => {
     }
   };
 
+  /**
+   * Scroll depth: the share of the document's height that has been on screen,
+   * at its furthest, in whole percent. A page shorter than the viewport is read
+   * to the bottom the moment it is shown. Only ever rises within a view, so the
+   * server can keep the larger of what it already has and what arrives.
+   */
+  const measure = () => {
+    const root = document.documentElement;
+    const height = Math.max(root.scrollHeight, document.body?.scrollHeight ?? 0);
+
+    if (!height) {
+      return;
+    }
+
+    const seen = (window.scrollY || root.scrollTop || 0) + window.innerHeight;
+
+    depth = Math.max(depth, Math.min(100, Math.round((seen / height) * 100)));
+  };
+
   const resume = () => {
     if (!counting) {
       since = clock();
@@ -437,16 +481,22 @@ guard(() => {
       return;
     }
 
+    // What is on screen as the view ends counts too, which is how a page that
+    // never needed scrolling reaches 100.
+    measure();
+
     const visible = elapsed + (counting ? clock() - since : 0);
     const duration = Math.min(Math.round(visible), MAX_DURATION);
 
-    if (duration <= 0 || duration === reported) {
+    // A deeper scroll is news even when the clock has not moved.
+    if (duration <= 0 || (duration === reported && depth === sentDepth)) {
       return;
     }
 
     reported = duration;
+    sentDepth = depth;
 
-    send(durationUrl, { wid, vid, duration });
+    send(durationUrl, { wid, vid, duration, scroll: depth || undefined });
   };
 
   const view = () => {
@@ -492,6 +542,8 @@ guard(() => {
     vid = token();
     elapsed = 0;
     reported = 0;
+    depth = 0;
+    sentDepth = 0;
     counting = false;
     // Everything the correction rule below asks about the view is about *this*
     // view, so all three are reset with the token rather than per document: a
@@ -1029,6 +1081,45 @@ guard(() => {
     );
 
     view();
+
+    /**
+     * Read at most every 250ms: `scrollHeight` forces a layout, and a scroll
+     * listener fires for every frame of a fling. Passive, so it can never be
+     * the reason the page scrolls late.
+     */
+    let lastMeasured = -Infinity;
+
+    window.addEventListener(
+      "scroll",
+      guard(() => {
+        const now = clock();
+
+        if (now - lastMeasured >= 250) {
+          lastMeasured = now;
+          measure();
+        }
+      }),
+      { passive: true },
+    );
+
+    // Opt-in, attribute by attribute, and nothing at all without one. Every
+    // report is a plain `aurora()` call, so it is held, bounded and sent exactly
+    // as a site's own event would be.
+    if (script) {
+      listen(
+        autoOptions(script),
+        (name, props) => {
+          api(name, { props });
+        },
+        guard,
+      );
+
+      // On the not-found page's own tag: one 404 per document, against the path
+      // the view above just recorded.
+      if (script.hasAttribute("aurora-404")) {
+        api(NOT_FOUND);
+      }
+    }
   };
 
   /**

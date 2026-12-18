@@ -7,12 +7,24 @@ import type { Breakdowns, Statistics } from "../types";
 // What the panels contain is covered in metrics.test.ts. What is under test
 // here is the window arithmetic, the shape the dashboard destructures, and that
 // the loader asks for all of it at once.
+// Imported history has its own tests; here there is none.
+vi.mock("~/modules/imports/queries.server", () => {
+  return { importedFor: vi.fn().mockResolvedValue(null) };
+});
+
+vi.mock("../saved.server", () => {
+  return { getAnnotations: vi.fn().mockResolvedValue([]) };
+});
+
 vi.mock("../metrics.server", () => {
   return {
     statistics: vi.fn(),
     timeseries: vi.fn(),
     breakdowns: vi.fn(),
     customEvents: vi.fn(),
+    eventProperties: vi.fn(),
+    withPrevious: vi.fn(),
+    funnels: vi.fn(),
   };
 });
 
@@ -438,6 +450,7 @@ describe("loadDashboard", () => {
     sessions: 2,
     bounces: 1,
     avgDuration: 1000,
+    avgScroll: null,
   };
 
   const panels = {} as Breakdowns;
@@ -447,6 +460,8 @@ describe("loadDashboard", () => {
     vi.mocked(metrics.timeseries).mockResolvedValue([]);
     vi.mocked(metrics.breakdowns).mockResolvedValue(panels);
     vi.mocked(metrics.customEvents).mockResolvedValue([]);
+    vi.mocked(metrics.eventProperties).mockResolvedValue([]);
+    vi.mocked(metrics.funnels).mockResolvedValue([]);
   });
 
   it("serves the dashboard every field it destructures", async () => {
@@ -460,11 +475,17 @@ describe("loadDashboard", () => {
         "unit",
         "tz",
         "filters",
+        "metric",
+        "compare",
         "stats",
         "previousStats",
         "series",
         "breakdowns",
+        "includesImported",
         "events",
+        "properties",
+        "funnels",
+        "annotations",
       ]),
     );
     expect(data.breakdowns).toBe(panels);
@@ -555,7 +576,51 @@ describe("loadDashboard", () => {
       dimensions: [],
       unit: "day",
       tz: "Asia/Kolkata",
+      metric: "pageviews",
     });
+  });
+
+  it("charts the metric the URL names, and only compares when asked", async () => {
+    vi.mocked(metrics.timeseries).mockClear();
+
+    const data = await loadDashboard("wid", url("?range=LAST_7_DAYS&metric=sessions"));
+
+    expect(data.metric).toBe("sessions");
+    expect(data.compare).toBe(false);
+    expect(vi.mocked(metrics.timeseries)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(metrics.timeseries).mock.calls[0][1]).toMatchObject({ metric: "sessions" });
+  });
+
+  it("falls back to pageviews for a metric it does not know", async () => {
+    const data = await loadDashboard("wid", url("?range=LAST_7_DAYS&metric=revenue"));
+
+    expect(data.metric).toBe("pageviews");
+  });
+
+  it("asks for the previous window's series too when comparing", async () => {
+    vi.mocked(metrics.timeseries)
+      .mockResolvedValueOnce([
+        { timeseries: "a", count: 5 },
+        { timeseries: "b", count: 7 },
+      ])
+      .mockResolvedValueOnce([{ timeseries: "z", count: 3 }]);
+    vi.mocked(metrics.withPrevious).mockImplementation(
+      (await vi.importActual<typeof metrics>("../metrics.server")).withPrevious,
+    );
+
+    const { from, to, series } = await loadDashboard(
+      "wid",
+      url("?range=LAST_7_DAYS&compare=previous"),
+    );
+
+    expect(vi.mocked(metrics.timeseries)).toHaveBeenCalledWith(
+      "wid",
+      expect.objectContaining({ start: from - (to - from), end: from }),
+    );
+    expect(series).toEqual([
+      { timeseries: "a", count: 5, previous: 3 },
+      { timeseries: "b", count: 7, previous: 0 },
+    ]);
   });
 
   it("fans every panel out at once rather than one query after another", async () => {

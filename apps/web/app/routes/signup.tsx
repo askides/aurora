@@ -40,12 +40,23 @@ export const signupSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
+/**
+ * Where to land after signing up. Only an invite link is honoured: the one
+ * reason to arrive here with somewhere else to go is having been sent one, and
+ * a fixed prefix cannot be bent into a redirect to another origin.
+ */
+function afterSignup(value: unknown) {
+  return typeof value === "string" && /^\/invite\/[\w-]+$/.test(value) ? value : "/";
+}
+
 export async function loader({ request }: Route.LoaderArgs) {
+  const redirectTo = afterSignup(new URL(request.url).searchParams.get("redirectTo"));
+
   if (await getCurrentUser(request)) {
-    return redirect("/");
+    return redirect(redirectTo);
   }
 
-  return null;
+  return { redirectTo };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -83,7 +94,7 @@ export async function action({ request }: Route.ActionArgs) {
   try {
     const user = await createUser(parsed.data);
 
-    return createUserSession(user, "/");
+    return createUserSession(user, afterSignup(formData.get("redirectTo")));
   } catch (error) {
     if (isUniqueViolation(error)) {
       return { error: "An account with that email already exists." };
@@ -93,9 +104,9 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
-export default function SignUp({ actionData }: Route.ComponentProps) {
+export default function SignUp({ loaderData, actionData }: Route.ComponentProps) {
   const navigation = useNavigation();
-  const isSubmitting = navigation.formAction === "/signup";
+  const isSubmitting = navigation.formAction?.startsWith("/signup") === true;
 
   return (
     <AuthLayout
@@ -114,6 +125,7 @@ export default function SignUp({ actionData }: Route.ComponentProps) {
         />
 
         <Form method="post">
+          <input type="hidden" name="redirectTo" value={loaderData.redirectTo} />
           <FieldGroup>
             {actionData?.error && (
               <Alert variant="destructive">
@@ -198,7 +210,14 @@ export default function SignUp({ actionData }: Route.ComponentProps) {
 
             <FieldDescription className="text-center text-xs">
               Already have an account?{" "}
-              <Link to="/signin" className="text-foreground hover:underline">
+              <Link
+                to={
+                  loaderData.redirectTo === "/"
+                    ? "/signin"
+                    : `/signin?${new URLSearchParams({ redirectTo: loaderData.redirectTo })}`
+                }
+                className="text-foreground hover:underline"
+              >
                 Sign in
               </Link>
             </FieldDescription>

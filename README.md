@@ -6,7 +6,7 @@ Open, cookie-free website analytics you host yourself.
 
 Aurora measures your traffic without storing anything on your visitors' devices
 — no cookies, no `localStorage`, no fingerprinting — and keeps every event in a
-Postgres database you control. The tracking script is 2.4 KB over the wire.
+Postgres database you control. The tracking script is about 3 KB over the wire.
 
 [![Release](https://img.shields.io/github/v/release/askides/aurora?style=flat-square)](https://github.com/askides/aurora/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](#license)
@@ -82,9 +82,20 @@ aurora("purchase", {
 
 Props take scalars only, up to 24 keys. Revenue currencies are ISO-4217.
 
+The script can also report some events by itself. Each one is off until you add
+its attribute to the script tag, and each lands in Goals like any other event:
+
+| Attribute          | Reports                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| `aurora-outbound`  | `Outbound link`: a click on a link to another site, with its URL (query and fragment cut). |
+| `aurora-downloads` | `File download`: a click on a link to a file. Add extensions as a value: `="sketch,fig"`.  |
+| `aurora-forms`     | `Form submit`: a form being submitted, named by its id, name or action path.               |
+| `aurora-404`       | `404`: put it on the tag of your not-found page to count the paths people could not find.  |
+
 ## What the dashboard shows
 
-Visits, unique visitors, sessions, bounce rate and average session duration over
+Visits, unique visitors, sessions, bounce rate, average session duration and
+scroll depth over
 a range you pick, in a timezone you pick, on a Recharts timeseries. Breakdowns
 cover pages, referrers, acquisition channels, countries, browsers, operating
 systems, devices, languages and the full set of UTM parameters, plus custom
@@ -94,10 +105,88 @@ Click any row in a panel to filter the whole dashboard by it; filters stack,
 stay in the URL, and acquisition filters (channel, referrer, UTM) keep every
 page of the visits that arrived that way.
 
+The Pages card also lists entry and exit pages: the page each visit started
+and ended on. Props passed with custom events get their own Properties card,
+one tab per key. The chart can plot pageviews, daily visitors or sessions, and
+can overlay the previous period. Export CSV downloads the view on screen, with
+its range and filters, as one spreadsheet.
+
+Each site's settings can exclude IP addresses or CIDR ranges and page patterns
+(`/admin/*`) from being counted. To leave out your own visits in one browser,
+run `localStorage.aurora_ignore = "true"` in its console on your site: the
+script reads that flag and never writes anything itself.
+
+Funnels are defined in a site's settings as ordered steps, each a page (with
+`*` wildcards) or a goal, and the dashboard shows how many visits reached each
+step in order. They are counted within a visit, since visitor ids reset daily.
+
+Filters can be saved as named segments and reapplied from the Segments menu,
+and notes can be pinned to a day on the chart (a launch, an outage) to explain
+what moved the numbers.
+
+History from before Aurora can be imported in a site's settings, from Google
+Analytics 4 (with a service account key that is used once and not stored) or
+from CSV files of daily totals, pages and sources. Imported days stop the day
+before the site's first tracked pageview, and are added to the figures, the
+daily chart, top pages and referrers whenever no filter is applied; they are
+totals, so they cannot be filtered or split further.
+
+A site can be shared with other people on the same Aurora from its settings.
+Members are viewers, who see the dashboard, or admins, who can also change the
+settings and the members; only the owner can delete the site or transfer it to
+a member. Aurora sends no mail, so an invitation is a link you pass on
+yourself: it works once, for seven days, and whoever opens it signs in or
+creates an account to accept.
+
 Any site can be flagged public, which exposes its dashboard read-only at
 `/websites/:id/s/analytics` without a login.
 
-## Development
+A public dashboard can also be embedded in another site: its settings give an
+iframe snippet that drops Aurora's header, follows `theme=light` or
+`theme=dark`, can take `background=transparent`, and grows to the dashboard's
+height.
+
+Each account can turn on two-factor sign-in on its Account page: a code from
+an authenticator app after the password, with ten single-use recovery codes
+for a lost phone.
+
+## Stats API
+
+Create a key under Account, then send it as a bearer token:
+
+```sh
+curl -H "Authorization: Bearer aur_..." https://aurora.example.com/api/v1/sites
+curl -H "Authorization: Bearer aur_..." \
+  "https://aurora.example.com/api/v1/sites/<site id>/stats?range=30d&tz=Europe/Rome&country=IT"
+```
+
+`/api/v1/sites` lists your sites and the ones shared with you.
+`/api/v1/sites/:id/stats` returns everything the dashboard shows as JSON and
+takes the dashboard's own query parameters, so the query string of any
+dashboard URL works as is. A key reads every site its owner can open, is shown
+once when it is created, and is stored only as a hash.
+Errors are JSON too: `{"error": "..."}` with a 400, 401 or 404.
+
+## MCP server
+
+AI assistants that speak the Model Context Protocol (Claude, ChatGPT, Cursor
+and others) can read your analytics from `https://aurora.example.com/api/mcp`
+over Streamable HTTP, with an API key from the Account page as the bearer
+token. It offers three read-only tools: `list_sites`, `get_stats` (the
+dashboard's figures and top breakdowns for a window, with filters) and
+`get_timeseries`. For a client configured with JSON:
+
+```json
+{
+  "mcpServers": {
+    "aurora": {
+      "type": "http",
+      "url": "https://aurora.example.com/api/mcp",
+      "headers": { "Authorization": "Bearer aur_..." }
+    }
+  }
+}
+```
 
 Requires Node 20+ and pnpm 10.
 
