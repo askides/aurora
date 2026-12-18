@@ -1035,6 +1035,47 @@ e2e("a beacon's whole journey", () => {
     });
   });
 
+  it("drops the addresses and pages the owner excluded, and nothing else", async () => {
+    const wid = await site("exclusions");
+
+    await sites.updateWebsite(wid, {
+      excluded_ips: ["198.51.100.0/24"],
+      excluded_paths: ["/admin/*"],
+    });
+
+    await boot(wid, "/");
+    history.pushState(null, "", "/admin/users");
+    await tick();
+    history.pushState(null, "", "/pricing");
+    await tick();
+
+    const office = await deliver(beacons, { ip: "198.51.100.23" });
+    const reader = await deliver(beacons, { ip: "203.0.113.40" });
+
+    expect(
+      office.every((status) => {
+        return status === 204;
+      }),
+    ).toBe(true);
+    expect(
+      reader.every((status) => {
+        return status === 204;
+      }),
+    ).toBe(true);
+
+    // Only the reader's two public pages: the office range is gone entirely,
+    // and /admin/users is gone for everyone.
+    expect(
+      (await recorded(wid))
+        .filter((row) => {
+          return row.type === "pageview";
+        })
+        .map((row) => {
+          return row.path;
+        }),
+    ).toEqual(["/", "/pricing"]);
+  });
+
   it("answers a crawler 204 and writes nothing", async () => {
     const wid = await site("crawler");
 

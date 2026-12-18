@@ -187,7 +187,13 @@ export async function createWebsite(data: {
 
 export async function updateWebsite(
   wid: string,
-  data: Partial<{ name: string; url: string; is_public: boolean }>,
+  data: Partial<{
+    name: string;
+    url: string;
+    is_public: boolean;
+    excluded_ips: string[];
+    excluded_paths: string[];
+  }>,
 ) {
   const [website] = await db.update(websites).set(data).where(eq(websites.id, wid)).returning();
 

@@ -4,6 +4,7 @@ import { Form, Link, redirect, useNavigation } from "react-router";
 import { toast } from "sonner";
 import { requireUser } from "~/modules/auth/session.server";
 import { requireWebsiteOwner } from "~/modules/auth/website-access.server";
+import { entriesOf, invalidIps } from "~/modules/ingest/exclusions.server";
 import { WebsiteForm, websiteSchema } from "~/modules/websites/components/website-form";
 import { deleteWebsite, updateWebsite } from "~/modules/websites/queries.server";
 import {
@@ -72,7 +73,20 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { error: parsed.error.issues[0].message };
   }
 
-  await updateWebsite(params.id, parsed.data);
+  const excludedIps = entriesOf(formData.get("excluded_ips") as string | null);
+  const invalid = invalidIps(excludedIps);
+
+  if (invalid.length > 0) {
+    return { error: `Not an IP address or CIDR range: ${invalid.slice(0, 3).join(", ")}` };
+  }
+
+  const excludedPaths = entriesOf(formData.get("excluded_paths") as string | null);
+
+  await updateWebsite(params.id, {
+    ...parsed.data,
+    excluded_ips: excludedIps,
+    excluded_paths: excludedPaths,
+  });
 
   return { ok: true };
 }
