@@ -36,5 +36,8 @@ export default [
   route("api/v1/sites", "routes/api/v1.sites.ts"),
   route("api/v1/sites/:id/stats", "routes/api/v1.stats.ts"),
 
+  // The MCP server, for AI assistants, authenticated by the same API keys.
+  route("api/mcp", "routes/api/mcp.ts"),
+
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;
