@@ -165,6 +165,14 @@ creates an account to accept.
 Any site can be flagged public, which exposes its dashboard read-only at
 `/websites/:id/s/analytics` without a login.
 
+Long ranges stay fast on large sites because finished days are kept as daily
+totals: a dashboard reads one row per day and only scans raw events for today
+and the partial day at the start of the range. A day is added to the totals two
+hours after it ends, UTC. The totals are built in the background the first time
+someone opens a site's dashboard, so after upgrading an install with a lot of
+history the first views read raw events until the job catches up (about 5
+minutes for a year of 15 million events). Filtered views always read raw events.
+
 A public dashboard can also be embedded in another site: its settings give an
 iframe snippet that drops Aurora's header, follows `theme=light` or
 `theme=dark`, can take `background=transparent`, and grows to the dashboard's
@@ -244,6 +252,7 @@ against `AURORA_TZDATA`; move them together or neither.
 | `pnpm format`     | oxfmt                                                 |
 | `pnpm db:migrate` | Apply migrations                                      |
 | `pnpm db:seed`    | Seed sample data                                      |
+| `pnpm db:rollup`  | Build every site's daily totals now                   |
 | `pnpm db:studio`  | Open Drizzle Studio                                   |
 
 ### Layout

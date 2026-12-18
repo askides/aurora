@@ -78,6 +78,13 @@
       "when": 1797627065648,
       "tag": "0010_simple_selene",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797627816739,
+      "tag": "0011_daily_totals",
+      "breakpoints": true
     }
   ]
 }
