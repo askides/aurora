@@ -141,10 +141,13 @@ export function AnalyticsDashboard({
   data,
   exportPath,
   segments,
+  editable = segments !== undefined,
 }: {
   data: DashboardData;
-  /** The owner's saved segments; absent on the public dashboard, which cannot save. */
+  /** The site's saved segments; absent on the public dashboard. */
   segments?: SegmentItem[];
+  /** Whether segments and notes can be saved here: admins and the owner only. */
+  editable?: boolean;
   /** Where the CSV of this view is served; the current query string is added. */
   exportPath?: string;
 }) {
@@ -300,7 +303,9 @@ export function AnalyticsDashboard({
         />
 
         <div className="flex items-center gap-2">
-          {segments && <SegmentsMenu segments={segments} filters={data.filters} />}
+          {segments && (
+            <SegmentsMenu segments={segments} filters={data.filters} editable={editable} />
+          )}
           {exportPath && (
             // A plain download link: the CSV is computed from the same query
             // string the page was, so it holds exactly what is on screen.
@@ -379,7 +384,7 @@ export function AnalyticsDashboard({
           onCompareChange={onCompareChange}
           annotations={data.annotations}
           tz={data.tz}
-          editable={segments !== undefined}
+          editable={editable}
         />
 
         <div className="grid gap-4 lg:grid-cols-2">

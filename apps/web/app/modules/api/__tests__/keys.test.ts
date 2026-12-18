@@ -14,6 +14,13 @@ vi.mock("../keys.server", async (original) => {
 vi.mock("~/modules/websites/queries.server", () => {
   return { getWebsite };
 });
+vi.mock("~/modules/teams/queries.server", () => {
+  return {
+    roleOn: (uid: string, website: { user_id: string }) => {
+      return Promise.resolve(website.user_id === uid ? "owner" : null);
+    },
+  };
+});
 
 const { hashKey, mintKey } = await import("../keys.server");
 const { requireApiUser, requireApiWebsite } = await import("../auth.server");

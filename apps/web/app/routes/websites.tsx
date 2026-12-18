@@ -53,6 +53,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         name: site.name,
         url: site.url,
         is_public: site.is_public,
+        role: site.role,
         views: site.views,
         visitors: site.visitors,
         spark: site.spark,
@@ -164,6 +165,7 @@ export default function Websites({ loaderData }: Route.ComponentProps) {
                           </Link>
                           <span className="block truncate text-xs text-muted-foreground">
                             {website.url}
+                            {website.role !== "owner" && <> · shared with you</>}
                           </span>
                         </div>
                       </div>
@@ -211,9 +213,11 @@ export default function Websites({ loaderData }: Route.ComponentProps) {
                           >
                             View analytics
                           </DropdownMenuItem>
-                          <DropdownMenuItem render={<Link to={`/websites/${website.id}/edit`} />}>
-                            Settings
-                          </DropdownMenuItem>
+                          {website.role !== "viewer" && (
+                            <DropdownMenuItem render={<Link to={`/websites/${website.id}/edit`} />}>
+                              Settings
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

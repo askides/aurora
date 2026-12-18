@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   doublePrecision,
@@ -432,6 +433,86 @@ export const apiKeys = pgTable(
   },
   (t) => {
     return [index("api_keys_user_id_idx").on(t.user_id)];
+  },
+);
+
+/**
+ * What someone other than a site's owner may do with it: a viewer reads the
+ * dashboard, an admin also changes its settings and its members. Only the
+ * owner (websites.user_id) can delete or hand over the site.
+ */
+export type MemberRole = "viewer" | "admin";
+
+export const MEMBER_ROLES = ["viewer", "admin"] as const satisfies readonly MemberRole[];
+
+const memberRoleCheck = (column: AnyPgColumn, name: string) => {
+  return check(name, sql`${column} in ('viewer', 'admin')`);
+};
+
+/** People a site is shared with, besides its owner. */
+export const websiteMembers = pgTable(
+  "website_members",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    user_id: text("user_id")
+      .notNull()
+      .references(
+        () => {
+          return users.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    role: text("role").$type<MemberRole>().notNull(),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [
+      uniqueIndex("website_members_website_user_idx").on(t.website_id, t.user_id),
+      index("website_members_user_id_idx").on(t.user_id),
+      memberRoleCheck(t.role, "website_members_role_check"),
+    ];
+  },
+);
+
+/**
+ * A link that adds whoever opens it, signed in, as a member. Aurora sends no
+ * mail, so the person inviting passes the link on; the token is kept only as a
+ * hash, like an API key, and works once.
+ */
+export const websiteInvites = pgTable(
+  "website_invites",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    /** Who it is meant for, as a reminder in the list; not checked on accept. */
+    label: text("label").notNull(),
+    role: text("role").$type<MemberRole>().notNull(),
+    token_hash: text("token_hash").notNull().unique(),
+    expires_at: timestamp("expires_at", { withTimezone: true, precision: 3 }).notNull(),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [
+      index("website_invites_website_id_idx").on(t.website_id),
+      memberRoleCheck(t.role, "website_invites_role_check"),
+    ];
   },
 );
 

@@ -15,9 +15,12 @@ export type SegmentItem = { id: string; name: string; query: string };
 export function SegmentsMenu({
   segments,
   filters,
+  editable = true,
 }: {
   segments: SegmentItem[];
   filters: DimensionFilter[];
+  /** False for a viewer, who can apply the site's segments but not change them. */
+  editable?: boolean;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const saver = useFetcher<{ ok?: boolean; error?: string }>();
@@ -51,7 +54,9 @@ export function SegmentsMenu({
       <PopoverContent align="end" className="w-72 p-2">
         {segments.length === 0 ? (
           <p className="px-2 py-1.5 text-xs text-muted-foreground">
-            No segments yet. Filter the dashboard, then save the filters here.
+            {editable
+              ? "No segments yet. Filter the dashboard, then save the filters here."
+              : "No segments saved for this site yet."}
           </p>
         ) : (
           <ul className="flex flex-col">
@@ -69,25 +74,27 @@ export function SegmentsMenu({
                   >
                     {segment.name}
                   </Button>
-                  <remover.Form method="post">
-                    <input type="hidden" name="intent" value="delete-segment" />
-                    <input type="hidden" name="id" value={segment.id} />
-                    <Button
-                      type="submit"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={`Delete the ${segment.name} segment`}
-                    >
-                      <Trash2Icon />
-                    </Button>
-                  </remover.Form>
+                  {editable && (
+                    <remover.Form method="post">
+                      <input type="hidden" name="intent" value="delete-segment" />
+                      <input type="hidden" name="id" value={segment.id} />
+                      <Button
+                        type="submit"
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={`Delete the ${segment.name} segment`}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </remover.Form>
+                  )}
                 </li>
               );
             })}
           </ul>
         )}
 
-        {filters.length > 0 && (
+        {editable && filters.length > 0 && (
           <saver.Form
             method="post"
             className="mt-2 flex flex-col gap-1.5 border-t pt-2"

@@ -17,6 +17,9 @@ export default [
   // public site, like the dashboard itself.
   route("websites/:id/export.csv", "routes/api/export.ts"),
 
+  // An invite to a site. Readable signed out, so it can say what it is for.
+  route("invite/:token", "routes/invite.tsx"),
+
   route("signin", "routes/signin.tsx"),
   route("signup", "routes/signup.tsx"),
   route("signout", "routes/signout.tsx"),
