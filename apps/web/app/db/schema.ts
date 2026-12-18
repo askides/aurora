@@ -83,7 +83,7 @@ export type EventType = "pageview" | "event";
  * and the utm params, because deriving it at read time would mean carrying the
  * search/social host lists into every breakdown query.
  */
-export type ChannelType = "direct" | "search" | "social" | "referral" | "campaign";
+export type ChannelType = "direct" | "search" | "social" | "referral" | "campaign" | "ai";
 
 /**
  * Form factor as the user agent reports it. A guess about the kind of device,
@@ -287,7 +287,7 @@ export const events = pgTable(
       check("events_type_valid", sql`${t.type} IN ('pageview', 'event')`),
       check(
         "events_channel_valid",
-        sql`${t.channel} IN ('direct', 'search', 'social', 'referral', 'campaign')`,
+        sql`${t.channel} IN ('direct', 'search', 'social', 'referral', 'campaign', 'ai')`,
       ),
       check(
         "events_device_valid",

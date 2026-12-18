@@ -218,16 +218,12 @@ describe("formatReferrer", () => {
 });
 
 describe("formatChannel", () => {
-  it("names the five values the column is constrained to", () => {
+  it("names the six values the column is constrained to", () => {
     // Stored lowercase, and the panel would otherwise print "search" under a
     // capitalised header beside four capitalised siblings.
-    expect(["direct", "search", "social", "referral", "campaign"].map(formatChannel)).toEqual([
-      "Direct",
-      "Search",
-      "Social",
-      "Referral",
-      "Campaign",
-    ]);
+    expect(["direct", "search", "social", "referral", "campaign", "ai"].map(formatChannel)).toEqual(
+      ["Direct", "Search", "Social", "Referral", "Campaign", "AI assistants"],
+    );
   });
 
   it("echoes anything the check constraint would have refused", () => {

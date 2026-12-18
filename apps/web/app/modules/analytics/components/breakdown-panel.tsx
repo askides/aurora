@@ -13,6 +13,7 @@ import {
   Search,
   Share2,
   Smartphone,
+  Sparkles,
   Tablet,
   Tag,
 } from "lucide-react";
@@ -122,6 +123,7 @@ const CHANNEL_ICON: Record<ChannelType, LucideIcon> = {
   social: Share2,
   referral: ArrowUpRight,
   campaign: Megaphone,
+  ai: Sparkles,
 };
 
 function iconFor(kind: BreakdownKind, value: string): LucideIcon {
