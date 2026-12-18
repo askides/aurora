@@ -309,3 +309,5 @@ export async function loadDashboard(wid: string, url: URL) {
     properties,
   };
 }
+
+export type DashboardPayload = Awaited<ReturnType<typeof loadDashboard>>;

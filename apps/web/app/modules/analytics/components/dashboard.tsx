@@ -1,3 +1,4 @@
+import { DownloadIcon } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useNavigation, useSearchParams } from "react-router";
 import { DAILY_VISITORS_HINT } from "~/shared/components/metric-hint";
@@ -12,6 +13,7 @@ import {
   trend,
 } from "~/shared/lib/format";
 import { cn } from "~/shared/lib/utils";
+import { buttonVariants } from "~/shared/ui/button";
 import type { ChartMetric } from "../chart";
 import {
   addFilter,
@@ -123,7 +125,14 @@ const DURATION_HINT =
 const NO_DURATION_HINT =
   "No pageview in this window reported how long it stayed open, so there is no average to show. That is not the same as an average of zero.";
 
-export function AnalyticsDashboard({ data }: { data: DashboardData }) {
+export function AnalyticsDashboard({
+  data,
+  exportPath,
+}: {
+  data: DashboardData;
+  /** Where the CSV of this view is served; the current query string is added. */
+  exportPath?: string;
+}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigation = useNavigation();
 
@@ -275,7 +284,21 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
           onChange={onRangeChange}
         />
 
-        <TimezonePicker value={data.tz} onChange={onTimeZoneChange} />
+        <div className="flex items-center gap-2">
+          {exportPath && (
+            // A plain download link: the CSV is computed from the same query
+            // string the page was, so it holds exactly what is on screen.
+            <a
+              href={`${exportPath}?${searchParams.toString()}`}
+              download
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              <DownloadIcon />
+              Export CSV
+            </a>
+          )}
+          <TimezonePicker value={data.tz} onChange={onTimeZoneChange} />
+        </div>
       </div>
 
       <FilterBar filters={data.filters} onRemove={onRemoveFilter} onClear={onClearFilters} />

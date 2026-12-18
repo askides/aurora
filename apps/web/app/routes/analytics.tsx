@@ -89,7 +89,7 @@ export default function Analytics({ loaderData }: Route.ComponentProps) {
         </PageActions>
       </PageHeader>
 
-      <AnalyticsDashboard data={loaderData} />
+      <AnalyticsDashboard data={loaderData} exportPath={`/websites/${website.id}/export.csv`} />
     </Page>
   );
 }

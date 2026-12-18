@@ -13,6 +13,10 @@ export default [
   // Public dashboard for websites flagged is_public.
   route("websites/:id/s/analytics", "routes/analytics.public.tsx"),
 
+  // CSV of the dashboard view named by the query string. Owner, or anyone for a
+  // public site, like the dashboard itself.
+  route("websites/:id/export.csv", "routes/api/export.ts"),
+
   route("signin", "routes/signin.tsx"),
   route("signup", "routes/signup.tsx"),
   route("signout", "routes/signout.tsx"),
