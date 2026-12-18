@@ -7,3 +7,11 @@ onlyBuiltDependencies:
   - "@prisma/engines"
   - "prisma"
   - "esbuild"
+
+# Security overrides for vulnerable transitive dependencies (pnpm audit).
+# Remove each entry once the parent package ships a fixed version.
+overrides:
+  "@esbuild-kit/core-utils>esbuild": "^0.25.0"
+  "effect@<3.22.1": "^3.22.1"
+  "joi@<17.13.9": "^17.13.9"
+  "terser@<5.51.3": "^5.51.3"
