@@ -5,7 +5,12 @@ import { limitAuthAttempts } from "~/modules/auth/attempts.server";
 import { verify } from "~/modules/auth/hash.server";
 import { getUserByEmail } from "~/modules/auth/queries.server";
 import { safeRedirect } from "~/modules/auth/redirect";
-import { createUserSession, getCurrentUser } from "~/modules/auth/session.server";
+import {
+  createUserSession,
+  getCurrentUser,
+  startSecondFactor,
+} from "~/modules/auth/session.server";
+import { twoFactorEnabled } from "~/modules/auth/two-factor.server";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { Field, FieldGroup, FieldLabel } from "~/shared/ui/field";
@@ -64,6 +69,10 @@ export async function action({ request }: Route.ActionArgs) {
 
   // The hidden field is as untrusted as the query string it was filled from.
   const redirectTo = safeRedirect(formData.get("redirectTo")?.toString());
+
+  if (twoFactorEnabled(user)) {
+    return startSecondFactor(user, redirectTo);
+  }
 
   return createUserSession(user, redirectTo);
 }

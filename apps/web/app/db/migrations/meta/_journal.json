@@ -71,6 +71,13 @@
       "when": 1797627042160,
       "tag": "0009_talented_mindworm",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797627065648,
+      "tag": "0010_simple_selene",
+      "breakpoints": true
     }
   ]
 }

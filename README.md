@@ -146,6 +146,10 @@ iframe snippet that drops Aurora's header, follows `theme=light` or
 `theme=dark`, can take `background=transparent`, and grows to the dashboard's
 height.
 
+Each account can turn on two-factor sign-in on its Account page: a code from
+an authenticator app after the password, with ten single-use recovery codes
+for a lost phone.
+
 ## Stats API
 
 Create a key under Account, then send it as a bearer token:

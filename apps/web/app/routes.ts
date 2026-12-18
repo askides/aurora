@@ -21,6 +21,7 @@ export default [
   route("invite/:token", "routes/invite.tsx"),
 
   route("signin", "routes/signin.tsx"),
+  route("signin/verify", "routes/signin.verify.tsx"),
   route("signup", "routes/signup.tsx"),
   route("signout", "routes/signout.tsx"),
 

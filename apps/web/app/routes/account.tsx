@@ -5,8 +5,11 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { ApiKeysCard } from "~/modules/api/components/api-keys-card";
 import { createKey, listKeys, MAX_KEYS, revokeKey } from "~/modules/api/keys.server";
-import { updateUser } from "~/modules/auth/queries.server";
+import { TwoFactorCard, type TwoFactorState } from "~/modules/auth/components/two-factor-card";
+import { getUser, updateUser } from "~/modules/auth/queries.server";
 import { requireUser, userSessionCookie } from "~/modules/auth/session.server";
+import { twoFactorAction } from "~/modules/auth/two-factor-actions.server";
+import { enrollment } from "~/modules/auth/two-factor.server";
 import {
   Page,
   PageDescription,
@@ -41,12 +44,27 @@ export const accountSchema = z.object({
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireUser(request);
 
-  return { user, keys: await listKeys(user.id), origin: new URL(request.url).origin };
+  const [keys, row] = await Promise.all([listKeys(user.id), getUser(user.id)]);
+
+  // Only what the card shows: the secret goes out while enrolling, because the
+  // person needs it to set up their app, and never once it is in force.
+  const twoFactor: TwoFactorState = row?.totp_enabled_at
+    ? { status: "on", since: row.totp_enabled_at, recoveryLeft: row.recovery_codes.length }
+    : row?.totp_secret
+      ? { status: "enrolling", ...(await enrollment(row.totp_secret, row.email)) }
+      : { status: "off" };
+
+  return { user, keys, origin: new URL(request.url).origin, twoFactor };
 }
 
 export async function action({ request }: Route.ActionArgs) {
   const user = await requireUser(request);
   const formData = await request.formData();
+  const twoFactor = await twoFactorAction(user.id, formData);
+
+  if (twoFactor) {
+    return twoFactor;
+  }
 
   if (formData.get("intent") === "create-key") {
     const name = String(formData.get("name") ?? "")
@@ -227,6 +245,8 @@ export default function Account({ loaderData, actionData }: Route.ComponentProps
           </Button>
         </div>
       </Form>
+
+      <TwoFactorCard state={loaderData.twoFactor} />
 
       <ApiKeysCard keys={keys} origin={origin} />
     </Page>
