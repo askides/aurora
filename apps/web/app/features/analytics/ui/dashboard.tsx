@@ -9,11 +9,12 @@ import {
   type FilterKey,
   removeFilter,
 } from "~/features/analytics/shared/filters";
-import type { RangeSelection } from "~/features/analytics/shared/range";
+import { dayParam, type RangeSelection } from "~/features/analytics/shared/range";
 import {
   bucketsWithin,
   canonicalTimeZone,
   isValidTimeZone,
+  zonedCalendarDay,
 } from "~/features/analytics/shared/timezone";
 import type {
   Breakdowns,
@@ -182,8 +183,9 @@ export function AnalyticsDashboard({
     );
   }, [searchParams, setSearchParams]);
 
-  // The window is a pair of instants either way, so re-grouping it in another
-  // zone is only a matter of relabelling the buckets.
+  // A preset is a duration ending now, so another zone only relabels its
+  // buckets. A picked window is named by its days, so it becomes the same days
+  // in the new zone.
   const onTimeZoneChange = (tz: string) => {
     setSearchParams(
       (prev) => {
@@ -205,8 +207,11 @@ export function AnalyticsDashboard({
           prev.delete("from");
           prev.delete("to");
         } else {
-          prev.set("from", String(selection.from));
-          prev.set("to", String(selection.to));
+          // Written as the days they are, in the charted zone, so the address
+          // can be read and edited. `to` is exclusive: its last day is the one
+          // the instant before it falls on.
+          prev.set("from", dayParam(zonedCalendarDay(selection.from, data.tz)));
+          prev.set("to", dayParam(zonedCalendarDay(selection.to - 1, data.tz)));
           prev.delete("range");
         }
 
