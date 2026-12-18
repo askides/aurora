@@ -1,6 +1,7 @@
 import { and, eq, gte, lt, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { events, type EventType } from "~/db/schema";
+import type { FunnelStep } from "~/modules/funnels/steps";
 import { db } from "~/shared/lib/db.server";
 import type { ChartMetric } from "./chart";
 import { FILTER_SCOPES, type DimensionFilter, type FilterKey } from "./filters";
@@ -549,6 +550,106 @@ export async function getWebsiteCustomEvents(
       unique: Number(row.unique),
       revenue: row.revenue ?? [],
     };
+  });
+}
+
+/** One step of a funnel as counted: how many visits reached it, in order. */
+export type FunnelStepCount = { sessions: number; visitors: number };
+
+/** A glob (`/blog/*`) as a LIKE pattern, with LIKE's own wildcards escaped. */
+function likePattern(glob: string) {
+  return glob.replace(/[\\%_]/g, "\\$&").replaceAll("*", "%");
+}
+
+function stepMatch(step: FunnelStep) {
+  return step.kind === "page"
+    ? sql`(${events.type} = 'pageview' and ${events.path} like ${likePattern(step.value)})`
+    : sql`(${events.type} = 'event' and ${events.name} = ${step.value})`;
+}
+
+/**
+ * A funnel, counted within visits: step 1 is every session that did it, and
+ * step n every session that did it *after* doing step n-1. A visit is the unit
+ * because it is the longest span the daily identifier can follow; a journey
+ * across days is not something this schema can see, by design.
+ *
+ * One CTE per step, each joining the previous step's first time per session
+ * and keeping the first matching time after it, which is what "in order"
+ * means. Every step reads the same `ev` slice: the window's rows that match
+ * any step at all, both types, already narrowed by the dashboard's filters.
+ */
+export async function getFunnelCounts(
+  wid: string,
+  steps: FunnelStep[],
+  filters: DateFilters = {},
+): Promise<FunnelStepCount[]> {
+  if (steps.length === 0) {
+    return [];
+  }
+
+  const scope = and(
+    eq(events.website_id, wid),
+    // Both types, named, so the planner still walks the
+    // (website_id, type, created_at) index as two ranges.
+    sql`${events.type} in ('pageview', 'event')`,
+    ...withinRange(filters),
+    ...matching(wid, filters),
+  );
+
+  const flags = steps.map((step, index) => {
+    return sql`${stepMatch(step)} as ${sql.identifier(`m${index}`)}`;
+  });
+
+  const ctes = steps.map((_, index) => {
+    const name = sql.identifier(`s${index}`);
+    const flag = sql.identifier(`m${index}`);
+
+    if (index === 0) {
+      return sql`${name} as (
+        select session_id, min(created_at) as at, min(visitor_id) as visitor
+        from ev where ${flag} group by session_id
+      )`;
+    }
+
+    const previous = sql.identifier(`s${index - 1}`);
+
+    return sql`${name} as (
+      select ev.session_id, min(ev.created_at) as at, min(ev.visitor_id) as visitor
+      from ev join ${previous} as p on p.session_id = ev.session_id and ev.created_at > p.at
+      where ${flag}
+      group by ev.session_id
+    )`;
+  });
+
+  const counts = steps.map((_, index) => {
+    const name = sql.identifier(`s${index}`);
+
+    return sql`select ${index}::int as step, count(*)::int as sessions,
+      count(distinct visitor)::int as visitors from ${name}`;
+  });
+
+  const result = await db.execute<{ step: number; sessions: number; visitors: number }>(sql`
+    with ev as (
+      select ${events.session_id} as session_id, ${events.created_at} as created_at,
+        ${events.visitor_id} as visitor_id, ${sql.join(flags, sql`, `)}
+      from ${events}
+      where ${scope} and (${sql.join(steps.map(stepMatch), sql` or `)})
+    ),
+    ${sql.join(ctes, sql`, `)}
+    ${sql.join(counts, sql` union all `)}
+    order by step
+  `);
+
+  const byStep = new Map(
+    result.rows.map((row) => {
+      return [Number(row.step), row];
+    }),
+  );
+
+  return steps.map((_, index) => {
+    const row = byStep.get(index);
+
+    return { sessions: Number(row?.sessions ?? 0), visitors: Number(row?.visitors ?? 0) };
   });
 }
 

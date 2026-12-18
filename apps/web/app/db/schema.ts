@@ -323,6 +323,38 @@ export const events = pgTable(
   },
 );
 
+/**
+ * A funnel: an ordered list of steps (see modules/funnels/steps.ts) counted
+ * within each visit. Steps are a small jsonb list rather than a child table:
+ * they are only ever read and written whole, alongside the funnel.
+ */
+export const funnels = pgTable(
+  "funnels",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    name: text("name").notNull(),
+    steps: jsonb("steps").$type<FunnelStepRow[]>().notNull(),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [index("funnels_website_id_idx").on(t.website_id)];
+  },
+);
+
+/** Mirrors `FunnelStep` in modules/funnels/steps.ts; db/ cannot import modules/. */
+export type FunnelStepRow = { kind: "page" | "event"; value: string };
+
+export type Funnel = typeof funnels.$inferSelect;
+
 export const usersRelations = relations(users, ({ many }) => {
   return {
     websites: many(websites),

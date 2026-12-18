@@ -116,6 +116,10 @@ Each site's settings can exclude IP addresses or CIDR ranges and page patterns
 run `localStorage.aurora_ignore = "true"` in its console on your site: the
 script reads that flag and never writes anything itself.
 
+Funnels are defined in a site's settings as ordered steps, each a page (with
+`*` wildcards) or a goal, and the dashboard shows how many visits reached each
+step in order. They are counted within a visit, since visitor ids reset daily.
+
 Any site can be flagged public, which exposes its dashboard read-only at
 `/websites/:id/s/analytics` without a login.
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as metrics from "../metrics.server";
-import { BREAKDOWN_DIMENSIONS } from "../queries.server";
+import { BREAKDOWN_DIMENSIONS, getFunnelCounts } from "../queries.server";
 
 const { answers, statements } = vi.hoisted(() => {
   return {
@@ -849,5 +849,55 @@ describe("chart metric", () => {
     expect(texts[0]).toContain("count(*)::int as count");
     expect(texts[1]).toContain(`count(DISTINCT "events"."visitor_id")::int as count`);
     expect(texts[2]).toContain(`count(DISTINCT "events"."session_id")::int as count`);
+  });
+});
+
+describe("funnels", () => {
+  const steps = [
+    { kind: "page" as const, value: "/blog/*" },
+    { kind: "page" as const, value: "/100%_off" },
+    { kind: "event" as const, value: "signup" },
+  ];
+
+  it("chains each step to the first time the one before it happened, per visit", async () => {
+    const { text, params } = await statementFor(() => {
+      return getFunnelCounts("wid", steps, window);
+    });
+
+    expect(text).toContain(
+      `join "s0" as p on p.session_id = ev.session_id and ev.created_at > p.at`,
+    );
+    expect(text).toContain(
+      `join "s1" as p on p.session_id = ev.session_id and ev.created_at > p.at`,
+    );
+    expect(text).toContain(`in ('pageview', 'event')`);
+    // A glob becomes LIKE, and LIKE's own wildcards in a real path are literal.
+    expect(params).toContain("/blog/%");
+    expect(params).toContain("/100\\%\\_off");
+    expect(params).toContain("signup");
+  });
+
+  it("reports every step, zero where no visit got that far", async () => {
+    answer("union all", [
+      { step: 0, sessions: 10, visitors: 9 },
+      { step: 1, sessions: 4, visitors: 4 },
+    ]);
+
+    expect(await getFunnelCounts("wid", steps, window)).toEqual([
+      { sessions: 10, visitors: 9 },
+      { sessions: 4, visitors: 4 },
+      { sessions: 0, visitors: 0 },
+    ]);
+  });
+
+  it("takes the dashboard's filters like every other figure", async () => {
+    const { text } = await statementFor(() => {
+      return getFunnelCounts("wid", steps, {
+        ...window,
+        dimensions: [{ key: "country", values: ["IT"] }],
+      });
+    });
+
+    expect(text).toContain(`coalesce("events"."country", '') IN (`);
   });
 });
