@@ -75,6 +75,8 @@ export type DashboardData = {
   properties: PropertyBreakdown[];
   funnels: FunnelReport[];
   annotations: AnnotationItem[];
+  /** Whether history imported from another tool is in these figures. */
+  includesImported?: boolean;
 };
 
 /** A window with no sessions has no bounce rate, not a rate of zero over zero. */
@@ -323,6 +325,13 @@ export function AnalyticsDashboard({
       </div>
 
       <FilterBar filters={data.filters} onRemove={onRemoveFilter} onClear={onClearFilters} />
+
+      {data.includesImported && (
+        <p className="-mt-2 text-xs text-muted-foreground">
+          Includes history imported from another tool. Filters, hourly charts and every panel but
+          top pages and referrers show tracked data only.
+        </p>
+      )}
 
       <div
         aria-busy={pending}

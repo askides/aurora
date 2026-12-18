@@ -83,6 +83,7 @@ describe("dashboardCsv", () => {
       },
     ],
     annotations: [],
+    includesImported: false,
   } satisfies DashboardPayload;
 
   it("writes every section with the same five columns", () => {

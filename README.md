@@ -124,6 +124,13 @@ Filters can be saved as named segments and reapplied from the Segments menu,
 and notes can be pinned to a day on the chart (a launch, an outage) to explain
 what moved the numbers.
 
+History from before Aurora can be imported in a site's settings, from Google
+Analytics 4 (with a service account key that is used once and not stored) or
+from CSV files of daily totals, pages and sources. Imported days stop the day
+before the site's first tracked pageview, and are added to the figures, the
+daily chart, top pages and referrers whenever no filter is applied; they are
+totals, so they cannot be filtered or split further.
+
 A site can be shared with other people on the same Aurora from its settings.
 Members are viewers, who see the dashboard, or admins, who can also change the
 settings and the members; only the owner can delete the site or transfer it to

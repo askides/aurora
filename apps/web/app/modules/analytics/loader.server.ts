@@ -1,3 +1,5 @@
+import { addRows, addSeries, addStatistics } from "~/modules/imports/merge";
+import { importedFor, type ImportedWindow } from "~/modules/imports/queries.server";
 import { chartMetricOf, comparesPrevious } from "./chart";
 import { parseFilters } from "./filters";
 import * as metrics from "./metrics.server";
@@ -234,7 +236,11 @@ export function resolveFilters(url: URL) {
  * The chart's series, with the previous window laid over it when asked for.
  * The comparison is a second statement only when the toggle is on.
  */
-async function chartSeries(wid: string, filters: ReturnType<typeof resolveFilters>) {
+async function chartSeries(
+  wid: string,
+  filters: ReturnType<typeof resolveFilters>,
+  imported: Imported,
+) {
   const { unit, tz, metric, dimensions } = filters;
 
   const current = metrics.timeseries(wid, {
@@ -247,7 +253,7 @@ async function chartSeries(wid: string, filters: ReturnType<typeof resolveFilter
   });
 
   if (!filters.compare) {
-    return current;
+    return addSeries(await current, imported.now, metric, unit);
   }
 
   const [now, before] = await Promise.all([
@@ -262,7 +268,10 @@ async function chartSeries(wid: string, filters: ReturnType<typeof resolveFilter
     }),
   ]);
 
-  return metrics.withPrevious(now, before);
+  return metrics.withPrevious(
+    addSeries(now, imported.now, metric, unit),
+    addSeries(before, imported.before, metric, unit),
+  );
 }
 
 /**
@@ -279,16 +288,36 @@ async function chartSeries(wid: string, filters: ReturnType<typeof resolveFilter
  * `is_new_session`: the qual is a heap-side filter over rows the range scan has
  * already fetched, and it halves what reaches the aggregate.
  */
+type Imported = { now: ImportedWindow | null; before: ImportedWindow | null };
+
+/**
+ * History imported from another tool, for both windows. Imports are daily
+ * totals that cannot be split by anything, so a filtered view leaves them out.
+ */
+async function importedHistory(wid: string, filters: ReturnType<typeof resolveFilters>) {
+  if (filters.dimensions.length > 0) {
+    return { now: null, before: null };
+  }
+
+  const [now, before] = await Promise.all([
+    importedFor(wid, { from: filters.from, to: filters.to, tz: filters.tz }),
+    importedFor(wid, { from: filters.previous.start, to: filters.previous.end, tz: filters.tz }),
+  ]);
+
+  return { now, before };
+}
+
 export async function loadDashboard(wid: string, url: URL) {
   const filters = resolveFilters(url);
   const { dimensions } = filters;
   const window = { start: filters.from, end: filters.to, dimensions };
+  const imported = await importedHistory(wid, filters);
 
   const [stats, previousStats, series, breakdowns, events, properties, funnels, notes] =
     await Promise.all([
       metrics.statistics(wid, window),
       metrics.statistics(wid, { ...filters.previous, dimensions }),
-      chartSeries(wid, filters),
+      chartSeries(wid, filters, imported),
       metrics.breakdowns(wid, window),
       metrics.customEvents(wid, window),
       metrics.eventProperties(wid, window),
@@ -305,10 +334,18 @@ export async function loadDashboard(wid: string, url: URL) {
     filters: dimensions,
     metric: filters.metric,
     compare: filters.compare,
-    stats,
-    previousStats,
+    stats: addStatistics(stats, imported.now),
+    previousStats: addStatistics(previousStats, imported.before),
     series,
-    breakdowns,
+    breakdowns: imported.now
+      ? {
+          ...breakdowns,
+          pages: addRows(breakdowns.pages, imported.now.pages),
+          referrers: addRows(breakdowns.referrers, imported.now.sources),
+        }
+      : breakdowns,
+    /** Whether imported history is part of these figures, so the page can say so. */
+    includesImported: imported.now !== null,
     events,
     properties,
     funnels,

@@ -3,8 +3,10 @@ import {
   type AnyPgColumn,
   boolean,
   check,
+  date,
   doublePrecision,
   index,
+  integer,
   jsonb,
   numeric,
   pgTable,
@@ -512,6 +514,96 @@ export const websiteInvites = pgTable(
     return [
       index("website_invites_website_id_idx").on(t.website_id),
       memberRoleCheck(t.role, "website_invites_role_check"),
+    ];
+  },
+);
+
+export type ImportSource = "csv" | "ga4";
+
+/**
+ * History brought in from another tool, as daily totals. Kept apart from
+ * `events` because it is aggregated: it can be added to a day's figures but
+ * never filtered or split by anything it was not exported with.
+ */
+export const imports = pgTable(
+  "imports",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    source: text("source").$type<ImportSource>().notNull(),
+    label: text("label").notNull(),
+    first_date: date("first_date", { mode: "string" }).notNull(),
+    last_date: date("last_date", { mode: "string" }).notNull(),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [
+      index("imports_website_id_idx").on(t.website_id),
+      check("imports_source_check", sql`${t.source} in ('csv', 'ga4')`),
+    ];
+  },
+);
+
+/** One row per imported day. `duration` is the day's total visit time in ms. */
+export const importedDays = pgTable(
+  "imported_days",
+  {
+    import_id: text("import_id")
+      .notNull()
+      .references(
+        () => {
+          return imports.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    website_id: text("website_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    visitors: integer("visitors").notNull(),
+    pageviews: integer("pageviews").notNull(),
+    sessions: integer("sessions").notNull(),
+    bounces: integer("bounces").notNull(),
+    duration: doublePrecision("duration"),
+  },
+  (t) => {
+    return [
+      index("imported_days_website_date_idx").on(t.website_id, t.date),
+      index("imported_days_import_id_idx").on(t.import_id),
+    ];
+  },
+);
+
+/** Per day, a page or a source with its counts; `kind` says which. */
+export const importedRows = pgTable(
+  "imported_rows",
+  {
+    import_id: text("import_id")
+      .notNull()
+      .references(
+        () => {
+          return imports.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    website_id: text("website_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    kind: text("kind").$type<"page" | "source">().notNull(),
+    element: text("element").notNull(),
+    count: integer("count").notNull(),
+    visitors: integer("visitors").notNull(),
+  },
+  (t) => {
+    return [
+      index("imported_rows_website_kind_date_idx").on(t.website_id, t.kind, t.date),
+      index("imported_rows_import_id_idx").on(t.import_id),
+      check("imported_rows_kind_check", sql`${t.kind} in ('page', 'source')`),
     ];
   },
 );

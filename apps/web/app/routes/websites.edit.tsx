@@ -12,6 +12,9 @@ import {
   MAX_FUNNELS,
 } from "~/modules/funnels/queries.server";
 import { parseSteps, stepsProblem } from "~/modules/funnels/steps";
+import { importAction } from "~/modules/imports/actions.server";
+import { ImportsCard } from "~/modules/imports/components/imports-card";
+import { listImports } from "~/modules/imports/queries.server";
 import { entriesOf, invalidIps } from "~/modules/ingest/exclusions.server";
 import { teamAction } from "~/modules/teams/actions.server";
 import { MembersCard } from "~/modules/teams/components/members-card";
@@ -57,6 +60,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     role,
     selfId: user.id,
     team: await getTeam(website),
+    imports: await listImports(website.id),
     funnels: await getFunnels(website.id),
     maxFunnels: MAX_FUNNELS,
     shareLink: `${origin}/websites/${website.id}/s/analytics`,
@@ -76,6 +80,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     await deleteWebsite(params.id);
 
     return redirect("/");
+  }
+
+  const imported = await importAction(website.id, formData);
+
+  if (imported) {
+    return imported;
   }
 
   const team = await teamAction({ website, role, uid: user.id, origin, formData });
@@ -140,7 +150,9 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function EditWebsite({ loaderData, actionData }: Route.ComponentProps) {
-  const { website, role, selfId, team, funnels, maxFunnels, shareLink, snippet } = loaderData;
+  const { website, role, selfId, team, imports, funnels, maxFunnels, shareLink, snippet } =
+    loaderData;
+
   const navigation = useNavigation();
   const isDeleting = navigation.formData?.get("intent") === "delete";
 
@@ -173,6 +185,8 @@ export default function EditWebsite({ loaderData, actionData }: Route.ComponentP
       />
 
       <FunnelsCard funnels={funnels} max={maxFunnels} />
+
+      <ImportsCard imports={imports} />
 
       <MembersCard team={team} role={role} selfId={selfId} site={website.name} />
 
