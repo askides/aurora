@@ -68,6 +68,20 @@ describe("dashboardCsv", () => {
     },
     events: [{ name: "purchase", count: 2, unique: 2, revenue: [{ currency: "EUR", total: 98 }] }],
     properties: [{ key: "plan", unit: "events", rows: [{ element: "pro", count: 2, unique: 2 }] }],
+    funnels: [
+      {
+        id: "f1",
+        name: "Signup",
+        steps: [
+          { kind: "page", value: "/pricing" },
+          { kind: "event", value: "signup" },
+        ],
+        counts: [
+          { sessions: 10, visitors: 9 },
+          { sessions: 3, visitors: 3 },
+        ],
+      },
+    ],
   } satisfies DashboardPayload;
 
   it("writes every section with the same five columns", () => {
@@ -82,6 +96,8 @@ describe("dashboardCsv", () => {
     expect(lines).toContain("goals,purchase,2,events,2");
     expect(lines).toContain("goal_revenue,purchase (EUR),98,EUR,");
     expect(lines).toContain("property:plan,pro,2,events,2");
+    expect(lines).toContain("funnel:Signup,1. /pricing,10,sessions,9");
+    expect(lines).toContain("funnel:Signup,2. signup,3,sessions,3");
 
     for (const row of lines) {
       expect(row.split(",")).toHaveLength(5);

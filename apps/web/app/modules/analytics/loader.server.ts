@@ -283,14 +283,17 @@ export async function loadDashboard(wid: string, url: URL) {
   const { dimensions } = filters;
   const window = { start: filters.from, end: filters.to, dimensions };
 
-  const [stats, previousStats, series, breakdowns, events, properties] = await Promise.all([
-    metrics.statistics(wid, window),
-    metrics.statistics(wid, { ...filters.previous, dimensions }),
-    chartSeries(wid, filters),
-    metrics.breakdowns(wid, window),
-    metrics.customEvents(wid, window),
-    metrics.eventProperties(wid, window),
-  ]);
+  const [stats, previousStats, series, breakdowns, events, properties, funnels] = await Promise.all(
+    [
+      metrics.statistics(wid, window),
+      metrics.statistics(wid, { ...filters.previous, dimensions }),
+      chartSeries(wid, filters),
+      metrics.breakdowns(wid, window),
+      metrics.customEvents(wid, window),
+      metrics.eventProperties(wid, window),
+      metrics.funnels(wid, window),
+    ],
+  );
 
   return {
     range: filters.range,
@@ -307,6 +310,7 @@ export async function loadDashboard(wid: string, url: URL) {
     breakdowns,
     events,
     properties,
+    funnels,
   };
 }
 

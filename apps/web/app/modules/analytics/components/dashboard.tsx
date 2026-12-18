@@ -27,12 +27,14 @@ import { bucketsWithin, canonicalTimeZone, isValidTimeZone } from "../timezone";
 import type {
   Breakdowns,
   CustomEventRow,
+  FunnelReport,
   PropertyBreakdown,
   Statistics,
   TimeseriesPoint,
 } from "../types";
 import { BreakdownPanel, type OnFilter } from "./breakdown-panel";
 import { FilterBar } from "./filter-bar";
+import { FunnelsPanel } from "./funnels-panel";
 import { GoalsPanel } from "./goals-panel";
 import { BAR_BASIS_HINT } from "./panel";
 import { RangePicker } from "./range-picker";
@@ -69,6 +71,7 @@ export type DashboardData = {
   breakdowns: Breakdowns;
   events: CustomEventRow[];
   properties: PropertyBreakdown[];
+  funnels: FunnelReport[];
 };
 
 /** A window with no sessions has no bounce rate, not a rate of zero over zero. */
@@ -555,6 +558,11 @@ export function AnalyticsDashboard({
           <div className="lg:col-span-2">
             <GoalsPanel rows={data.events} />
           </div>
+          {data.funnels.length > 0 && (
+            <div className="lg:col-span-2">
+              <FunnelsPanel funnels={data.funnels} />
+            </div>
+          )}
           {/* Full width like the goals, and only once some event carried a
               prop: a card that can only ever say "none" is noise on sites that
               never pass any. One tab per key, values counted in events. */}

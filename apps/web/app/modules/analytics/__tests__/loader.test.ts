@@ -15,6 +15,7 @@ vi.mock("../metrics.server", () => {
     customEvents: vi.fn(),
     eventProperties: vi.fn(),
     withPrevious: vi.fn(),
+    funnels: vi.fn(),
   };
 });
 
@@ -451,6 +452,7 @@ describe("loadDashboard", () => {
     vi.mocked(metrics.breakdowns).mockResolvedValue(panels);
     vi.mocked(metrics.customEvents).mockResolvedValue([]);
     vi.mocked(metrics.eventProperties).mockResolvedValue([]);
+    vi.mocked(metrics.funnels).mockResolvedValue([]);
   });
 
   it("serves the dashboard every field it destructures", async () => {
@@ -472,6 +474,7 @@ describe("loadDashboard", () => {
         "breakdowns",
         "events",
         "properties",
+        "funnels",
       ]),
     );
     expect(data.breakdowns).toBe(panels);

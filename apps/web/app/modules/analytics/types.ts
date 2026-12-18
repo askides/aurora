@@ -171,3 +171,11 @@ export type Website = {
  * Counted in events, since a property is a fact about the event that carried it.
  */
 export type PropertyBreakdown = { key: string } & Breakdown<"events">;
+
+/** One funnel as the dashboard draws it: its steps and how many visits reached each. */
+export type FunnelReport = {
+  id: string;
+  name: string;
+  steps: { kind: "page" | "event"; value: string }[];
+  counts: { sessions: number; visitors: number }[];
+};
