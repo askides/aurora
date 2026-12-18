@@ -118,6 +118,30 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  # The browser script. The web job above runs in apps/web only, so without
+  # this the tracker's own suite and its stricter tsconfig never ran in CI.
+  tracker:
+    name: Tracker
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/tracker
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
   # The deployment path, which nothing else exercises. `pnpm build` covers the
   # app's own compilation, but the Dockerfile carries logic that only ever runs
   # here: the base stage's tzdata assertion, the `--filter web...` scoped
@@ -153,7 +177,7 @@ jobs:
   images:
     name: Images
     if: github.event_name == 'push'
-    needs: [lint, web]
+    needs: [lint, web, tracker]
     uses: ./.github/workflows/publish-images.yml
 
     permissions:
