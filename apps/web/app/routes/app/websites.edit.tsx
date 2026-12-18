@@ -18,7 +18,11 @@ import { entriesOf, invalidIps } from "~/features/ingest/server/exclusions.serve
 import { requireWebsiteRole } from "~/features/sites/server/access.server";
 import { teamAction } from "~/features/sites/server/member-actions.server";
 import { getTeam } from "~/features/sites/server/members.server";
-import { deleteWebsite, updateWebsite } from "~/features/sites/server/queries.server";
+import {
+  deleteWebsite,
+  resetShareToken,
+  updateWebsite,
+} from "~/features/sites/server/queries.server";
 import { embedSnippet } from "~/features/sites/shared/embed";
 import { MembersCard } from "~/features/sites/ui/members-card";
 import { GeneralForm, TrackingForm, websiteSchema } from "~/features/sites/ui/website-form";
@@ -64,8 +68,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     imports: await listImports(website.id),
     funnels: await getFunnels(website.id),
     maxFunnels: MAX_FUNNELS,
-    shareLink: `${origin}/websites/${website.id}/s/analytics`,
-    embed: embedSnippet(origin, website.id, website.name),
+    shareLink: `${origin}/share/${website.share_token}`,
+    embed: embedSnippet(origin, website.share_token, website.name),
     snippet: `<script async defer src="${origin}/tracker.js" aurora-id="${website.id}"></script>`,
   };
 }
@@ -123,6 +127,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: true };
   }
 
+  if (formData.has("reset_share")) {
+    await resetShareToken(params.id);
+
+    return { ok: true, message: "New link made" };
+  }
+
   if (formData.get("intent") === "exclusions") {
     const excludedIps = entriesOf(formData.get("excluded_ips") as string | null);
     const invalid = invalidIps(excludedIps);
@@ -171,7 +181,7 @@ export default function EditWebsite({ loaderData, actionData }: Route.ComponentP
 
   useEffect(() => {
     if (actionData && "ok" in actionData) {
-      toast.success("Changes saved");
+      toast.success("message" in actionData ? actionData.message : "Changes saved");
     }
   }, [actionData]);
 

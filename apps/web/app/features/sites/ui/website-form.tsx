@@ -1,9 +1,20 @@
 import { CopyIcon, TriangleAlertIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Form, useNavigation } from "react-router";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Alert, AlertTitle } from "~/ui/primitives/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "~/ui/primitives/alert-dialog";
 import { Button } from "~/ui/primitives/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/ui/primitives/card";
 import {
@@ -84,6 +95,8 @@ function SaveButton({ intent }: { intent: string }) {
   );
 }
 
+const GENERAL_FORM = "website-general";
+
 /** Name, address and sharing. Saved on its own, apart from the exclusions. */
 export function GeneralForm({
   values = NO_VALUES,
@@ -100,9 +113,16 @@ export function GeneralForm({
   // Mirrors the uncontrolled switch so the share link appears the moment it is
   // turned on, without waiting for a save round-trip.
   const [isPublic, setIsPublic] = useState(values.is_public ?? false);
+  const [confirmingNewLink, setConfirmingNewLink] = useState(false);
+
+  // The confirmation closes once the new link has arrived, not on the click:
+  // its button has to stay in the page for the form it belongs to to submit.
+  useEffect(() => {
+    setConfirmingNewLink(false);
+  }, [shareLink]);
 
   return (
-    <Form method="post" className="flex flex-col gap-4">
+    <Form method="post" id={GENERAL_FORM} className="flex flex-col gap-4">
       <input type="hidden" name="intent" value="general" />
       <FormError error={error} />
 
@@ -206,6 +226,42 @@ export function GeneralForm({
                     <code className="font-mono">dark</code>, or add{" "}
                     <code className="font-mono">&amp;background=transparent</code>.
                   </FieldDescription>
+                </Field>
+              )}
+
+              {values.is_public && (
+                <Field orientation="horizontal">
+                  <FieldContent>
+                    <FieldTitle>New link</FieldTitle>
+                    <FieldDescription>
+                      Replaces the public link and the embed code. The ones you handed out before
+                      stop working.
+                    </FieldDescription>
+                  </FieldContent>
+                  <AlertDialog open={confirmingNewLink} onOpenChange={setConfirmingNewLink}>
+                    <AlertDialogTrigger render={<Button type="button" variant="outline" />}>
+                      Make a new link
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Make a new link</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          The current public link and every embed made with it will stop working.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          type="submit"
+                          form={GENERAL_FORM}
+                          name="reset_share"
+                          value="1"
+                        >
+                          Make a new link
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </Field>
               )}
             </FieldGroup>

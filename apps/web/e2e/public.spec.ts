@@ -1,6 +1,14 @@
+import type { Page } from "@playwright/test";
 import { stat } from "./support/dashboard";
 import { SITE_URL } from "./support/env";
 import { Visitor, createSite, expect, test } from "./support/fixtures";
+
+/** The path of the public link the settings page shows. */
+async function sharePath(page: Page) {
+  const link = await page.getByLabel("Public link").inputValue();
+
+  return new URL(link).pathname;
+}
 
 test.describe("public dashboards", () => {
   test("shares a site's dashboard read-only with anyone who has the link", async ({
@@ -16,9 +24,15 @@ test.describe("public dashboards", () => {
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Changes saved")).toBeVisible();
 
+    const shared = await sharePath(page);
+
+    // The link does not carry the site id, which the tracking snippet prints.
+    expect(shared).toMatch(/^\/share\/[\w-]{20,}$/);
+    expect(shared).not.toContain(site.id);
+
     const stranger = await device();
 
-    await stranger.goto(`/websites/${site.id}/s/analytics`);
+    await stranger.goto(shared);
     await expect(stranger.getByRole("heading", { name: site.name })).toBeVisible();
     await expect(stat(stranger, "Pageviews")).toHaveText("1");
 
@@ -27,16 +41,54 @@ test.describe("public dashboards", () => {
     await expect(stranger.getByRole("button", { name: "Note", exact: true })).toHaveCount(0);
 
     // The CSV export is public along with the dashboard.
-    const csv = await stranger.request.get(`/websites/${site.id}/export.csv?tz=UTC`);
+    const csv = await stranger.request.get(`${shared}/export.csv?tz=UTC`);
 
     expect(csv.status()).toBe(200);
     expect(await csv.text()).toContain("/pricing");
+
+    // The address built from the site id is gone, and the id opens no export.
+    expect((await stranger.request.get(`/websites/${site.id}/s/analytics`)).status()).toBe(404);
+    expect(
+      (await stranger.request.get(`/websites/${site.id}/export.csv`, { maxRedirects: 0 })).status(),
+    ).toBeGreaterThanOrEqual(300);
+  });
+
+  test("stops an old link working once a new one is made or sharing is off", async ({
+    page,
+    account,
+    device,
+  }) => {
+    expect(account.email).toBeTruthy();
+
+    const site = await createSite(page.request, { isPublic: true });
+
+    await page.goto(`/websites/${site.id}/edit`);
+
+    const first = await sharePath(page);
+    const stranger = await device();
+
+    expect((await stranger.request.get(first)).status()).toBe(200);
+
+    await page.getByRole("button", { name: "Make a new link" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Make a new link" }).click();
+    await expect(page.getByText("New link made")).toBeVisible();
+
+    const second = await sharePath(page);
+
+    expect(second).not.toBe(first);
+    expect((await stranger.request.get(first)).status()).toBe(404);
+    expect((await stranger.request.get(second)).status()).toBe(200);
+
+    await page.getByRole("switch").first().click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Changes saved")).toBeVisible();
+    expect((await stranger.request.get(second)).status()).toBe(404);
   });
 
   test("keeps a private site's dashboard behind sign-in", async ({ site, device }) => {
     const stranger = await device();
 
-    for (const path of [`/websites/${site.id}/s/analytics`, `/websites/${site.id}/export.csv`]) {
+    for (const path of [`/websites/${site.id}/analytics`, `/websites/${site.id}/export.csv`]) {
       const response = await stranger.request.get(path, { maxRedirects: 0 });
 
       expect(response.status(), path).toBeGreaterThanOrEqual(300);
@@ -57,7 +109,7 @@ test.describe("public dashboards", () => {
 
     const snippet = await page.getByText("<iframe data-aurora-embed").textContent();
 
-    expect(snippet).toContain(`/websites/${site.id}/s/analytics?embed=true`);
+    expect(snippet).toContain(`${await sharePath(page)}?embed=true`);
 
     const host = await Visitor.open(browser, site);
 

@@ -1,21 +1,28 @@
 import { getCurrentUser } from "~/features/auth/server/session.server";
 import { roleOn } from "~/features/sites/server/members.server";
-import { getWebsite } from "~/features/sites/server/queries.server";
+import { getSharedWebsite, getWebsite } from "~/features/sites/server/queries.server";
 import { canAct, type SiteRole } from "~/features/sites/shared/roles";
 
 /**
- * Metric data is readable by the owner and the site's members, or by anyone
- * when the website is marked public.
+ * The site a share link opens. A link that is unknown, replaced or switched
+ * off is a 404 either way, so it says nothing about whether the site exists.
  */
-export async function requireWebsiteAccess(request: Request, wid: string) {
-  const website = await getWebsite(wid);
+export async function requireSharedWebsite(token: string) {
+  const website = await getSharedWebsite(token);
 
   if (!website) {
     throw new Response("Not found", { status: 404 });
   }
 
-  if (website.is_public) {
-    return website;
+  return website;
+}
+
+/** Metric data by site id is readable by the owner and the site's members. */
+export async function requireWebsiteAccess(request: Request, wid: string) {
+  const website = await getWebsite(wid);
+
+  if (!website) {
+    throw new Response("Not found", { status: 404 });
   }
 
   const user = await getCurrentUser(request);

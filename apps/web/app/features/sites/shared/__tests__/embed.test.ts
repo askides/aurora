@@ -5,9 +5,7 @@ describe("embedSnippet", () => {
   it("frames the public dashboard and trusts only this origin to resize it", () => {
     const html = embedSnippet("https://stats.example.com", "w1", 'Shop "A" <B>');
 
-    expect(html).toContain(
-      'src="https://stats.example.com/websites/w1/s/analytics?embed=true&theme=light"',
-    );
+    expect(html).toContain('src="https://stats.example.com/share/w1?embed=true&theme=light"');
     expect(html).toContain('title="Shop &#34;A&#34; &#60;B&#62; analytics"');
     expect(html).toContain('e.origin!=="https://stats.example.com"');
     expect(html).toContain("f.contentWindow===e.source");

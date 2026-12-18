@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { and, asc, eq, getTableColumns, gte, inArray, lt, or, sql } from "drizzle-orm";
 import type { SiteRole } from "~/features/sites/shared/roles";
 import { db, reportsDb } from "~/platform/db/client.server";
@@ -182,6 +183,25 @@ export async function getWebsite(wid: string) {
   const [website] = await db.select().from(websites).where(eq(websites.id, wid)).limit(1);
 
   return website ?? null;
+}
+
+/** The site a share link opens, or null when the link is unknown or sharing is off. */
+export async function getSharedWebsite(token: string) {
+  const [website] = await db
+    .select()
+    .from(websites)
+    .where(and(eq(websites.share_token, token), eq(websites.is_public, true)))
+    .limit(1);
+
+  return website ?? null;
+}
+
+/** Gives the site a new share link. Every link and embed made before stops working. */
+export async function resetShareToken(wid: string) {
+  await db
+    .update(websites)
+    .set({ share_token: randomBytes(16).toString("base64url") })
+    .where(eq(websites.id, wid));
 }
 
 export async function createWebsite(data: {

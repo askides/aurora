@@ -162,8 +162,11 @@ a member. Aurora sends no mail, so an invitation is a link you pass on
 yourself: it works once, for seven days, and whoever opens it signs in or
 creates an account to accept.
 
-Any site can be flagged public, which exposes its dashboard read-only at
-`/websites/:id/s/analytics` without a login.
+Any site can be shared, which exposes its dashboard read-only at a public link,
+`/share/<token>`, without a login. The link does not contain the site id, so it
+cannot be worked out from the tracking snippet. Making a new link in the site's
+settings, or switching sharing off, stops the old link and every embed made
+with it.
 
 Long ranges stay fast on large sites because finished days are kept as daily
 totals: a dashboard reads one row per day and only scans raw events for today

@@ -10,12 +10,12 @@ export default [
     route("websites/:id/analytics", "routes/app/analytics.tsx"),
   ]),
 
-  // Public dashboard for websites flagged is_public.
-  route("websites/:id/s/analytics", "routes/public/analytics.public.tsx"),
+  // The public dashboard of a shared site, and its CSV, by the site's share link.
+  route("share/:token", "routes/public/analytics.public.tsx"),
+  route("share/:token/export.csv", "routes/public/export.public.ts"),
 
-  // CSV of the dashboard view named by the query string. Owner, or anyone for a
-  // public site, like the dashboard itself.
-  route("websites/:id/export.csv", "routes/public/export.ts"),
+  // CSV of the dashboard view named by the query string, for the site's members.
+  route("websites/:id/export.csv", "routes/app/export.ts"),
 
   // An invite to a site. Readable signed out, so it can say what it is for.
   route("invite/:token", "routes/public/invite.tsx"),

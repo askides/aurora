@@ -208,15 +208,15 @@ async function ingestWorker(
   }
 }
 
-async function dashboardWorker(wid: string, until: number, recorder: Recorder) {
+async function dashboardWorker(token: string, until: number, recorder: Recorder) {
   while (performance.now() < until) {
     const status = await timed(recorder, () => {
-      return fetch(`${BASE}/websites/${wid}/s/analytics?range=${args.range}&tz=Europe%2FRome`);
+      return fetch(`${BASE}/share/${token}?range=${args.range}&tz=Europe%2FRome`);
     });
 
     if (status === 404) {
       throw new Error(
-        `The dashboard of ${wid} is not public: seed with pnpm loadtest:seed or pass --site.`,
+        "The share link stopped working: the site was made private or given a new link.",
       );
     }
   }
@@ -249,6 +249,32 @@ async function largestPublicSite() {
   }
 }
 
+/** The share link's token: the public dashboard is addressed by it, not by the site id. */
+async function shareToken(wid: string) {
+  const connectionString = process.env.DATABASE_URL;
+
+  if (!connectionString) {
+    throw new Error("Set DATABASE_URL so the site's share link can be looked up.");
+  }
+
+  const pool = new Pool({ connectionString });
+
+  try {
+    const { rows } = await pool.query<{ share_token: string }>(
+      `select share_token from websites where id = $1 and is_public`,
+      [wid],
+    );
+
+    if (!rows[0]) {
+      throw new Error(`The dashboard of ${wid} is not public: seed with pnpm loadtest:seed.`);
+    }
+
+    return rows[0].share_token;
+  } finally {
+    await pool.end();
+  }
+}
+
 async function main() {
   const wid = args.site ?? (await largestPublicSite());
   const until = performance.now() + DURATION_MS;
@@ -267,8 +293,10 @@ async function main() {
   }
 
   if (SCENARIO !== "ingest") {
+    const token = await shareToken(wid);
+
     for (let index = 0; index < Number(args["dashboard-concurrency"]); index++) {
-      workers.push(dashboardWorker(wid, until, dashboards));
+      workers.push(dashboardWorker(token, until, dashboards));
     }
   }
 
