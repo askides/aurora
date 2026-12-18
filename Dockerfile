@@ -14,10 +14,10 @@ WORKDIR /app
 # The zone database this image is built against, asserted rather than assumed.
 #
 # The dashboard resolves a window's boundaries in JS and groups the buckets
-# inside it in SQL (app/lib/timezone.ts, getWebsiteViewsTimeSeries), so the two
-# tzdata releases have to agree about a zone or the two halves of one chart
-# disagree by that zone's offset — with nothing on screen to say so, months
-# after whichever image moved. Held to the value docker-compose.yml pins the
+# inside it in SQL (app/modules/analytics/timezone.ts,
+# getWebsiteViewsTimeSeries), so the two tzdata releases have to agree about a
+# zone or the two halves of one chart disagree by that zone's offset — with
+# nothing on screen to say so, months after whichever image moved. Held to the value docker-compose.yml pins the
 # Postgres image to; bumping the base image above without bumping both fails
 # here, at build, instead of at some transition next November.
 ARG AURORA_TZDATA=2026a
