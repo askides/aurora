@@ -43,6 +43,13 @@
       "when": 1797623856004,
       "tag": "0005_mighty_thundra",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797624066495,
+      "tag": "0006_smiling_kat_farrell",
+      "breakpoints": true
     }
   ]
 }

@@ -32,12 +32,14 @@ import type {
   Statistics,
   TimeseriesPoint,
 } from "../types";
+import type { AnnotationItem } from "./annotations";
 import { BreakdownPanel, type OnFilter } from "./breakdown-panel";
 import { FilterBar } from "./filter-bar";
 import { FunnelsPanel } from "./funnels-panel";
 import { GoalsPanel } from "./goals-panel";
 import { BAR_BASIS_HINT } from "./panel";
 import { RangePicker } from "./range-picker";
+import { type SegmentItem, SegmentsMenu } from "./segments-menu";
 import { StatCard } from "./stat-card";
 import { TimeseriesChart } from "./timeseries-chart";
 import { TimezonePicker } from "./timezone-picker";
@@ -72,6 +74,7 @@ export type DashboardData = {
   events: CustomEventRow[];
   properties: PropertyBreakdown[];
   funnels: FunnelReport[];
+  annotations: AnnotationItem[];
 };
 
 /** A window with no sessions has no bounce rate, not a rate of zero over zero. */
@@ -137,8 +140,11 @@ const NO_DURATION_HINT =
 export function AnalyticsDashboard({
   data,
   exportPath,
+  segments,
 }: {
   data: DashboardData;
+  /** The owner's saved segments; absent on the public dashboard, which cannot save. */
+  segments?: SegmentItem[];
   /** Where the CSV of this view is served; the current query string is added. */
   exportPath?: string;
 }) {
@@ -294,6 +300,7 @@ export function AnalyticsDashboard({
         />
 
         <div className="flex items-center gap-2">
+          {segments && <SegmentsMenu segments={segments} filters={data.filters} />}
           {exportPath && (
             // A plain download link: the CSV is computed from the same query
             // string the page was, so it holds exactly what is on screen.
@@ -370,6 +377,9 @@ export function AnalyticsDashboard({
           compare={data.compare}
           onMetricChange={onMetricChange}
           onCompareChange={onCompareChange}
+          annotations={data.annotations}
+          tz={data.tz}
+          editable={segments !== undefined}
         />
 
         <div className="grid gap-4 lg:grid-cols-2">
