@@ -31,6 +31,14 @@ pageviews with the opening one flagged, bounces on one-page sessions,
 acquisition only on the opening pageview, a long tail of paths and referrers,
 and custom events with revenue.
 
+Then build the daily totals the dashboard reads long ranges from, which takes
+about 7 minutes on this data (the dashboard would otherwise start it in the
+background on its first view):
+
+```sh
+pnpm db:rollup
+```
+
 Seeding is write-heavy. On a stock Postgres container, raise `max_wal_size`
 (for example to `8GB`) first, or checkpoints every few seconds will halve the
 speed.
@@ -44,7 +52,8 @@ pnpm loadtest:queries --runs 10 --site <website id>
 
 For the 24 hour, 7, 30, 90 and 365 day windows (`--windows` picks some), this
 times each of the 17 queries a dashboard render runs, then the whole render as
-the loader runs it. The long windows take minutes on the default seed.
+the loader runs it. `--raw` times the queries without the daily totals, as
+before they existed; the long windows then take minutes on the default seed.
 
 ## 3. Load the HTTP endpoints
 
