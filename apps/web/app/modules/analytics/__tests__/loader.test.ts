@@ -7,6 +7,10 @@ import type { Breakdowns, Statistics } from "../types";
 // What the panels contain is covered in metrics.test.ts. What is under test
 // here is the window arithmetic, the shape the dashboard destructures, and that
 // the loader asks for all of it at once.
+vi.mock("../saved.server", () => {
+  return { getAnnotations: vi.fn().mockResolvedValue([]) };
+});
+
 vi.mock("../metrics.server", () => {
   return {
     statistics: vi.fn(),
@@ -475,6 +479,7 @@ describe("loadDashboard", () => {
         "events",
         "properties",
         "funnels",
+        "annotations",
       ]),
     );
     expect(data.breakdowns).toBe(panels);

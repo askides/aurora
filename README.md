@@ -120,6 +120,10 @@ Funnels are defined in a site's settings as ordered steps, each a page (with
 `*` wildcards) or a goal, and the dashboard shows how many visits reached each
 step in order. They are counted within a visit, since visitor ids reset daily.
 
+Filters can be saved as named segments and reapplied from the Segments menu,
+and notes can be pinned to a day on the chart (a launch, an outage) to explain
+what moved the numbers.
+
 Any site can be flagged public, which exposes its dashboard read-only at
 `/websites/:id/s/analytics` without a login.
 

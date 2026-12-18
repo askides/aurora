@@ -1,6 +1,6 @@
 import { ChartArea } from "lucide-react";
 import { useId, useMemo } from "react";
-import { Area, AreaChart, CartesianGrid, Line, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, Line, ReferenceLine, XAxis, YAxis } from "recharts";
 import { MetricHint } from "~/shared/components/metric-hint";
 import {
   formatBucket,
@@ -29,6 +29,12 @@ import {
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "~/shared/ui/empty";
 import { CHART_METRICS, type ChartMetric } from "../chart";
 import type { TimeseriesPoint } from "../types";
+import {
+  AddAnnotation,
+  type AnnotationItem,
+  AnnotationList,
+  annotationBucket,
+} from "./annotations";
 
 function chartConfigFor(metric: ChartMetric) {
   return {
@@ -94,7 +100,14 @@ export function TimeseriesChart({
   compare = false,
   onMetricChange,
   onCompareChange,
+  annotations = [],
+  tz = "UTC",
+  editable = false,
 }: {
+  annotations?: AnnotationItem[];
+  tz?: string;
+  /** Whether notes can be added and removed: the owner's view, not the public one. */
+  editable?: boolean;
   data: TimeseriesPoint[];
   unit: "hour" | "day";
   metric?: ChartMetric;
@@ -103,6 +116,23 @@ export function TimeseriesChart({
   onCompareChange?: (compare: boolean) => void;
 }) {
   const { label: metricLabel, noun } = CHART_METRICS[metric];
+
+  // Only marks whose bucket is drawn: a note in the trimmed trailing bucket
+  // would otherwise ask Recharts for an x it does not have.
+  const drawn = new Set(
+    data.map((point) => {
+      return point.timeseries;
+    }),
+  );
+
+  const marks = annotations
+    .map((item, index) => {
+      return { index, x: annotationBucket(item.at, tz, unit) };
+    })
+    .filter((mark) => {
+      return drawn.has(mark.x);
+    });
+
   const chartConfig = chartConfigFor(metric);
   // Two charts can share a page, and a shared gradient id would make the second
   // one paint with the first one's fill.
@@ -160,6 +190,7 @@ export function TimeseriesChart({
               })}
             </ButtonGroup>
           )}
+          {editable && <AddAnnotation tz={tz} />}
           {onCompareChange && (
             <Button
               size="xs"
@@ -243,6 +274,22 @@ export function TimeseriesChart({
                   />
                 }
               />
+              {marks.map((mark) => {
+                return (
+                  <ReferenceLine
+                    key={mark.index}
+                    x={mark.x}
+                    stroke="var(--muted-foreground)"
+                    strokeDasharray="2 3"
+                    label={{
+                      value: String(mark.index + 1),
+                      position: "insideTopLeft",
+                      fontSize: 10,
+                      fill: "var(--muted-foreground)",
+                    }}
+                  />
+                );
+              })}
               {compare && (
                 // Drawn first and without a fill so the current window stays
                 // the shape the eye reads; dashed and muted so the two cannot
@@ -271,6 +318,7 @@ export function TimeseriesChart({
             </AreaChart>
           </ChartContainer>
         )}
+        <AnnotationList annotations={annotations} tz={tz} editable={editable} />
       </CardContent>
     </Card>
   );

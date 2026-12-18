@@ -3,6 +3,8 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { AnalyticsDashboard } from "~/modules/analytics/components/dashboard";
 import { loadDashboard } from "~/modules/analytics/loader.server";
+import { savedAction } from "~/modules/analytics/saved-actions.server";
+import { getSegments } from "~/modules/analytics/saved.server";
 import { requireUser } from "~/modules/auth/session.server";
 import { requireWebsiteOwner } from "~/modules/auth/website-access.server";
 import {
@@ -26,7 +28,25 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   // The ownership check already loaded the row, so naming the site in the
   // header costs nothing extra.
-  return { ...(await loadDashboard(params.id, new URL(request.url))), website };
+  const [dashboard, segments] = await Promise.all([
+    loadDashboard(params.id, new URL(request.url)),
+    getSegments(website.id),
+  ]);
+
+  return { ...dashboard, website, segments };
+}
+
+/** Segments and annotations, saved from the dashboard by their own fetchers. */
+export async function action({ request, params }: Route.ActionArgs) {
+  const user = await requireUser(request);
+  const website = await requireWebsiteOwner(user.id, params.id);
+  const result = await savedAction(website.id, await request.formData());
+
+  if (!result) {
+    throw new Response("Unknown intent", { status: 400 });
+  }
+
+  return result;
 }
 
 /**
@@ -89,7 +109,11 @@ export default function Analytics({ loaderData }: Route.ComponentProps) {
         </PageActions>
       </PageHeader>
 
-      <AnalyticsDashboard data={loaderData} exportPath={`/websites/${website.id}/export.csv`} />
+      <AnalyticsDashboard
+        data={loaderData}
+        exportPath={`/websites/${website.id}/export.csv`}
+        segments={loaderData.segments}
+      />
     </Page>
   );
 }
