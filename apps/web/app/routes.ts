@@ -33,8 +33,12 @@ export default [
   route("collect/duration", "routes/ingest/collect.duration.ts"),
 
   // The stats API, authenticated by an API key from the account page.
-  route("api/v1/sites", "routes/api/v1.sites.ts"),
-  route("api/v1/sites/:id/stats", "routes/api/v1.stats.ts"),
+  route("api/v2/sites", "routes/api/v2.sites.ts"),
+  route("api/v2/sites/:id/stats", "routes/api/v2.stats.ts"),
+  route("api/v2/sites/:id/timeseries", "routes/api/v2.timeseries.ts"),
+  route("api/v2/sites/:id/breakdowns/:dimension", "routes/api/v2.breakdowns.ts"),
+  route("api/v2/sites/:id/goals", "routes/api/v2.goals.ts"),
+  route("api/v2/sites/:id/funnels", "routes/api/v2.funnels.ts"),
 
   // The MCP server, for AI assistants, authenticated by the same API keys.
   route("api/mcp", "routes/api/mcp.ts"),
