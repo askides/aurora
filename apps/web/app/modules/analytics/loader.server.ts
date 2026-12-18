@@ -1,3 +1,4 @@
+import { chartMetricOf, comparesPrevious } from "./chart";
 import { parseFilters } from "./filters";
 import * as metrics from "./metrics.server";
 // Straight from the query layer rather than through metrics: it is the module
@@ -205,6 +206,8 @@ export function resolveFilters(url: URL) {
     tz,
     from,
     to,
+    metric: chartMetricOf(url.searchParams),
+    compare: comparesPrevious(url.searchParams),
     // Applied to both windows alike, so a trend compares like with like.
     dimensions: parseFilters(url.searchParams),
     // Derived from the span rather than carried by the range, so a custom
@@ -224,6 +227,41 @@ export function resolveFilters(url: URL) {
     // duration. See previousWindow.
     previous: previousWindow(from, to, tz, { pinned: range === CUSTOM_RANGE }),
   };
+}
+
+/**
+ * The chart's series, with the previous window laid over it when asked for.
+ * The comparison is a second statement only when the toggle is on.
+ */
+async function chartSeries(wid: string, filters: ReturnType<typeof resolveFilters>) {
+  const { unit, tz, metric, dimensions } = filters;
+
+  const current = metrics.timeseries(wid, {
+    start: filters.from,
+    end: filters.to,
+    dimensions,
+    unit,
+    tz,
+    metric,
+  });
+
+  if (!filters.compare) {
+    return current;
+  }
+
+  const [now, before] = await Promise.all([
+    current,
+    metrics.timeseries(wid, {
+      start: filters.previous.start,
+      end: filters.previous.end,
+      dimensions,
+      unit,
+      tz,
+      metric,
+    }),
+  ]);
+
+  return metrics.withPrevious(now, before);
 }
 
 /**
@@ -248,7 +286,7 @@ export async function loadDashboard(wid: string, url: URL) {
   const [stats, previousStats, series, breakdowns, events, properties] = await Promise.all([
     metrics.statistics(wid, window),
     metrics.statistics(wid, { ...filters.previous, dimensions }),
-    metrics.timeseries(wid, { ...window, unit: filters.unit, tz: filters.tz }),
+    chartSeries(wid, filters),
     metrics.breakdowns(wid, window),
     metrics.customEvents(wid, window),
     metrics.eventProperties(wid, window),
@@ -261,6 +299,8 @@ export async function loadDashboard(wid: string, url: URL) {
     unit: filters.unit,
     tz: filters.tz,
     filters: dimensions,
+    metric: filters.metric,
+    compare: filters.compare,
     stats,
     previousStats,
     series,

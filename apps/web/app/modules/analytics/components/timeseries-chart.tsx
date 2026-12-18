@@ -1,6 +1,6 @@
 import { ChartArea } from "lucide-react";
 import { useId, useMemo } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, Line, XAxis, YAxis } from "recharts";
 import { MetricHint } from "~/shared/components/metric-hint";
 import {
   formatBucket,
@@ -10,6 +10,8 @@ import {
   formatNumber,
 } from "~/shared/lib/format";
 import { cn } from "~/shared/lib/utils";
+import { Button } from "~/shared/ui/button";
+import { ButtonGroup } from "~/shared/ui/button-group";
 import {
   Card,
   CardAction,
@@ -25,11 +27,17 @@ import {
   ChartTooltipContent,
 } from "~/shared/ui/chart";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "~/shared/ui/empty";
+import { CHART_METRICS, type ChartMetric } from "../chart";
 import type { TimeseriesPoint } from "../types";
 
-const chartConfig = {
-  count: { label: "Pageviews", color: "var(--color-chart-1)" },
-} satisfies ChartConfig;
+function chartConfigFor(metric: ChartMetric) {
+  return {
+    count: { label: CHART_METRICS[metric].label, color: "var(--color-chart-1)" },
+    previous: { label: "Previous period", color: "var(--muted-foreground)" },
+  } satisfies ChartConfig;
+}
+
+const METRIC_ORDER = Object.keys(CHART_METRICS) as ChartMetric[];
 
 /** Chart and empty state share this so the card keeps its size either way. */
 const BODY_HEIGHT = "h-[240px] md:h-[300px]";
@@ -79,7 +87,23 @@ function useBucketLabels(data: TimeseriesPoint[], unit: "hour" | "day") {
   }, [data, unit]);
 }
 
-export function TimeseriesChart({ data, unit }: { data: TimeseriesPoint[]; unit: "hour" | "day" }) {
+export function TimeseriesChart({
+  data,
+  unit,
+  metric = "pageviews",
+  compare = false,
+  onMetricChange,
+  onCompareChange,
+}: {
+  data: TimeseriesPoint[];
+  unit: "hour" | "day";
+  metric?: ChartMetric;
+  compare?: boolean;
+  onMetricChange?: (metric: ChartMetric) => void;
+  onCompareChange?: (compare: boolean) => void;
+}) {
+  const { label: metricLabel, noun } = CHART_METRICS[metric];
+  const chartConfig = chartConfigFor(metric);
   // Two charts can share a page, and a shared gradient id would make the second
   // one paint with the first one's fill.
   const gradientId = `aurora-curtain-${useId().replace(/:/g, "")}`;
@@ -97,8 +121,8 @@ export function TimeseriesChart({ data, unit }: { data: TimeseriesPoint[]; unit:
   // has to be stated.
   const label =
     data.length === 0
-      ? "Pageviews chart, no data in this range"
-      : `Pageviews per ${unit}, ${formatBucketLong(data[0].timeseries, unit)} to ${formatBucketLong(
+      ? `${metricLabel} chart, no data in this range`
+      : `${metricLabel} per ${unit}, ${formatBucketLong(data[0].timeseries, unit)} to ${formatBucketLong(
           data[data.length - 1].timeseries,
           unit,
         )}, peak ${formatNumber(peak)}`;
@@ -107,15 +131,51 @@ export function TimeseriesChart({ data, unit }: { data: TimeseriesPoint[]; unit:
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-1 text-sm font-medium">
-          Pageviews
-          <MetricHint about="Pageviews over time">{BUCKET_HINT}</MetricHint>
+          {metricLabel}
+          <MetricHint about={`${metricLabel} over time`}>{BUCKET_HINT}</MetricHint>
         </CardTitle>
         <CardDescription className="text-xs">
           {unit === "hour" ? "Hourly" : "Daily"}
+          {compare ? ", against the previous period (dashed)" : ""}
         </CardDescription>
-        <CardAction className="text-right">
-          <div className="text-eyebrow text-muted-foreground">Peak</div>
-          <div className="num text-sm font-medium">{formatCompactNumber(peak)}</div>
+        <CardAction className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 text-right">
+          {onMetricChange && (
+            <ButtonGroup aria-label="Chart metric">
+              {METRIC_ORDER.map((key) => {
+                const active = key === metric;
+
+                return (
+                  <Button
+                    key={key}
+                    size="xs"
+                    variant={active ? "secondary" : "ghost"}
+                    aria-pressed={active}
+                    onClick={() => {
+                      return onMetricChange(key);
+                    }}
+                  >
+                    {CHART_METRICS[key].label}
+                  </Button>
+                );
+              })}
+            </ButtonGroup>
+          )}
+          {onCompareChange && (
+            <Button
+              size="xs"
+              variant={compare ? "secondary" : "ghost"}
+              aria-pressed={compare}
+              onClick={() => {
+                return onCompareChange(!compare);
+              }}
+            >
+              Compare
+            </Button>
+          )}
+          <div>
+            <div className="text-eyebrow text-muted-foreground">Peak</div>
+            <div className="num text-sm font-medium">{formatCompactNumber(peak)}</div>
+          </div>
         </CardAction>
       </CardHeader>
       <CardContent>
@@ -125,7 +185,7 @@ export function TimeseriesChart({ data, unit }: { data: TimeseriesPoint[]; unit:
               <EmptyMedia variant="icon">
                 <ChartArea />
               </EmptyMedia>
-              <EmptyTitle>No pageviews in this range</EmptyTitle>
+              <EmptyTitle>No {noun} in this range</EmptyTitle>
               <EmptyDescription>
                 If the site is live, the tracking snippet may not be installed yet.
               </EmptyDescription>
@@ -183,6 +243,21 @@ export function TimeseriesChart({ data, unit }: { data: TimeseriesPoint[]; unit:
                   />
                 }
               />
+              {compare && (
+                // Drawn first and without a fill so the current window stays
+                // the shape the eye reads; dashed and muted so the two cannot
+                // be mistaken for each other in grayscale either.
+                <Line
+                  dataKey="previous"
+                  type="monotone"
+                  stroke="var(--muted-foreground)"
+                  strokeWidth={1.25}
+                  strokeDasharray="4 4"
+                  dot={false}
+                  activeDot={{ r: 2.5 }}
+                  isAnimationActive={false}
+                />
+              )}
               <Area
                 dataKey="count"
                 type="monotone"

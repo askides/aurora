@@ -96,7 +96,8 @@ page of the visits that arrived that way.
 
 The Pages card also lists entry and exit pages: the page each visit started
 and ended on. Props passed with custom events get their own Properties card,
-one tab per key.
+one tab per key. The chart can plot pageviews, daily visitors or sessions, and
+can overlay the previous period.
 
 Any site can be flagged public, which exposes its dashboard read-only at
 `/websites/:id/s/analytics` without a login.
