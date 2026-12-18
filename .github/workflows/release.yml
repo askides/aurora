@@ -1,0 +1,79 @@
+name: Release
+
+# Run by hand: one release covers every commit merged to main since the last one.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # The same checks CI runs on main. The images job in ci.yml only runs on a
+  # push, so it is skipped here, but a called workflow may not ask for more
+  # than its caller grants, so packages: write has to be granted all the same.
+  tests:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      packages: write
+
+  release:
+    name: Release
+    needs: [tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      contents: write
+
+    env:
+      HUSKY: 0
+
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Bumps the versions, writes CHANGELOG.md, commits both to main, tags,
+      # and publishes the GitHub release. Does nothing when no commit since the
+      # last tag calls for a release.
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm release
+
+      - name: Read released version
+        id: version
+        run: |
+          tag=$(git tag --points-at HEAD --list 'v*' | head -n 1)
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+  # A release created with GITHUB_TOKEN fires no `release` or tag `push`
+  # events, so the images are built from here rather than from a workflow
+  # triggered by the tag.
+  images:
+    name: Images
+    needs: [release]
+    if: needs.release.outputs.version != ''
+    uses: ./.github/workflows/publish-images.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+
+    permissions:
+      contents: read
+      packages: write

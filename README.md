@@ -162,11 +162,12 @@ feat(analytics): add the campaign breakdown panel
 fix(ingest): reject null props on the collect route
 ```
 
-Releases are automated.
-[release-please](https://github.com/googleapis/release-please) reads those
-commits, opens a release pull request, and merging it bumps the version, writes
-`CHANGELOG.md`, tags, publishes a GitHub release and pushes the image to GHCR.
-Don't edit versions or the changelog by hand.
+Releases are cut by hand.
+[semantic-release](https://github.com/semantic-release/semantic-release) runs
+when a maintainer starts the Release workflow: it reads every commit merged
+since the last tag, bumps the version, writes `CHANGELOG.md`, tags, publishes a
+GitHub release and pushes the versioned images to GHCR. Merging to `main` only
+updates `:edge`. Don't edit versions or the changelog by hand.
 
 Versioning follows [SemVer](https://semver.org/). Aurora 4 is a ground-up
 rewrite with no migration path from 1.x or 2.x; see
