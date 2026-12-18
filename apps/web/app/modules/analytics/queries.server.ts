@@ -662,6 +662,8 @@ export async function getWebsiteStatistics(
       avgDuration: sql<
         number | null
       >`sum(${events.duration}) / nullif(count(DISTINCT ${events.session_id}) FILTER (WHERE ${events.duration} IS NOT NULL), 0)`,
+      // avg() skips the nulls, which are the views no beacon measured.
+      avgScroll: sql<number | null>`avg(${events.scroll_depth})::float8 / 100`,
     })
     .from(events)
     .where(scopedTo(wid, "pageview", filters));
@@ -677,6 +679,7 @@ export async function getWebsiteStatistics(
     // Flattened to 0, a self-hoster whose duration beacons are blocked read a
     // confident "0s" where the honest answer is "no data".
     avgDuration: row?.avgDuration ?? null,
+    avgScroll: row?.avgScroll ?? null,
   };
 }
 
