@@ -6,6 +6,7 @@ import * as metrics from "./metrics.server";
 // rule the statement enforces are one function and cannot drift apart.
 import { isZoneName } from "./queries.server";
 import { CUSTOM_RANGE, DEFAULT_RANGE, isRangeKey, RANGES } from "./range";
+import { rolledDays } from "./rollup-window";
 import { startOfZonedDay, zonedCalendarDay } from "./timezone";
 
 const DAY_MS = 86_400_000;
@@ -244,11 +245,26 @@ export function resolveFilters(url: URL) {
 export async function loadDashboard(wid: string, url: URL) {
   const filters = resolveFilters(url);
   const { dimensions } = filters;
-  const window = { start: filters.from, end: filters.to, dimensions };
+  // Read once for both windows, so the two halves of every trend split at the
+  // same day.
+  const rolledUntil = await metrics.rolledUntil(wid);
+
+  const window = {
+    start: filters.from,
+    end: filters.to,
+    dimensions,
+    rolled: rolledDays(filters.from, filters.to, rolledUntil),
+  };
+
+  const previous = {
+    ...filters.previous,
+    dimensions,
+    rolled: rolledDays(filters.previous.start, filters.previous.end, rolledUntil),
+  };
 
   const [stats, previousStats, series, breakdowns, events] = await Promise.all([
     metrics.statistics(wid, window),
-    metrics.statistics(wid, { ...filters.previous, dimensions }),
+    metrics.statistics(wid, previous),
     metrics.timeseries(wid, { ...window, unit: filters.unit, tz: filters.tz }),
     metrics.breakdowns(wid, window),
     metrics.customEvents(wid, window),

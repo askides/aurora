@@ -13,6 +13,7 @@ vi.mock("../metrics.server", () => {
     timeseries: vi.fn(),
     breakdowns: vi.fn(),
     customEvents: vi.fn(),
+    rolledUntil: vi.fn(),
   };
 });
 
@@ -447,6 +448,7 @@ describe("loadDashboard", () => {
     vi.mocked(metrics.timeseries).mockResolvedValue([]);
     vi.mocked(metrics.breakdowns).mockResolvedValue(panels);
     vi.mocked(metrics.customEvents).mockResolvedValue([]);
+    vi.mocked(metrics.rolledUntil).mockResolvedValue(null);
   });
 
   it("serves the dashboard every field it destructures", async () => {
@@ -503,8 +505,8 @@ describe("loadDashboard", () => {
 
     expect(vi.mocked(metrics.statistics).mock.calls).toEqual(
       expect.arrayContaining([
-        ["wid", { start: from, end: to, dimensions: [] }],
-        ["wid", { start: from - (to - from), end: from, dimensions: [] }],
+        ["wid", { start: from, end: to, dimensions: [], rolled: null }],
+        ["wid", { start: from - (to - from), end: from, dimensions: [], rolled: null }],
       ]),
     );
   });
@@ -516,11 +518,13 @@ describe("loadDashboard", () => {
       start: from,
       end: to,
       dimensions: [],
+      rolled: null,
     });
     expect(vi.mocked(metrics.customEvents)).toHaveBeenCalledWith("wid", {
       start: from,
       end: to,
       dimensions: [],
+      rolled: null,
     });
   });
 
@@ -538,8 +542,37 @@ describe("loadDashboard", () => {
     expect(filters).toEqual(dimensions);
     expect(vi.mocked(metrics.statistics).mock.calls).toEqual(
       expect.arrayContaining([
-        ["wid", { start: from, end: to, dimensions }],
-        ["wid", { start: from - (to - from), end: from, dimensions }],
+        ["wid", { start: from, end: to, dimensions, rolled: null }],
+        ["wid", { start: from - (to - from), end: from, dimensions, rolled: null }],
+      ]),
+    );
+  });
+
+  it("splits both windows at the same rolled-up day", async () => {
+    const DAY = 86_400_000;
+    const until = Math.floor(Date.now() / DAY) * DAY - DAY;
+
+    vi.mocked(metrics.rolledUntil).mockResolvedValue(until);
+
+    const { from, to } = await loadDashboard("wid", url("?range=LAST_30_DAYS"));
+
+    // Whole UTC days only: from the first midnight inside the window up to the
+    // rolled-up limit, and the same rule for the window before it.
+    expect(vi.mocked(metrics.statistics).mock.calls).toEqual(
+      expect.arrayContaining([
+        [
+          "wid",
+          expect.objectContaining({ rolled: { from: Math.ceil(from / DAY) * DAY, to: until } }),
+        ],
+        [
+          "wid",
+          expect.objectContaining({
+            rolled: {
+              from: Math.ceil((from - (to - from)) / DAY) * DAY,
+              to: Math.floor(from / DAY) * DAY,
+            },
+          }),
+        ],
       ]),
     );
   });
@@ -553,6 +586,7 @@ describe("loadDashboard", () => {
       start: from,
       end: to,
       dimensions: [],
+      rolled: null,
       unit: "day",
       tz: "Asia/Kolkata",
     });

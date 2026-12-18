@@ -517,13 +517,23 @@ e2e("a beacon's whole journey", () => {
     `);
 
     // The drizzle bookkeeping table lives in its own schema, so this is the
-    // whole of what 0000 and 0001 leave behind — including the two tables 0001
-    // drops, whose absence is the evidence it ran rather than being skipped.
+    // whole of what the migrations leave behind — including the two tables 0001
+    // drops, whose absence is the evidence it ran rather than being skipped,
+    // and the daily totals 0002 adds.
     expect(
       rows.map((row) => {
         return row.table_name;
       }),
-    ).toEqual(["events", "users", "websites"]);
+    ).toEqual([
+      "daily_breakdowns",
+      "daily_revenue",
+      "daily_totals",
+      "events",
+      "quarter_views",
+      "rollup_progress",
+      "users",
+      "websites",
+    ]);
   });
 
   it("records a search arrival as one bounced session", async () => {

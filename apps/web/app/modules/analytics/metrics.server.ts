@@ -9,6 +9,8 @@ import {
   type CustomEventRow,
   type EventRevenue,
 } from "./queries.server";
+import type { RolledDays } from "./rollup-window";
+import { getRolledUntil, rollUpInBackground } from "./rollups.server";
 import type {
   Breakdown,
   BreakdownRow,
@@ -29,8 +31,28 @@ export type {
   TimeseriesPoint,
 };
 
-/** The window every panel is asked for, as epoch milliseconds. */
-type Window = { start: number; end: number; dimensions?: DimensionFilter[] };
+/**
+ * The window every panel is asked for, as epoch milliseconds, and the whole
+ * days of it the daily totals answer (see rollup-window.ts).
+ */
+type Window = {
+  start: number;
+  end: number;
+  dimensions?: DimensionFilter[];
+  rolled?: RolledDays | null;
+};
+
+/**
+ * How far the site's daily totals reach, as a UTC midnight, or null if they
+ * were never built. Also starts building the days that are missing, in the
+ * background, so the render that finds them missing reads raw events and a
+ * later one reads the totals.
+ */
+export async function rolledUntil(wid: string): Promise<number | null> {
+  rollUpInBackground(wid);
+
+  return getRolledUntil(wid);
+}
 
 /**
  * The chart's series, one point per bucket, gaps included.

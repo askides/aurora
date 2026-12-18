@@ -97,6 +97,14 @@ page of the visits that arrived that way.
 Any site can be flagged public, which exposes its dashboard read-only at
 `/websites/:id/s/analytics` without a login.
 
+Long ranges stay fast on large sites because finished days are kept as daily
+totals: a dashboard reads one row per day and only scans raw events for today
+and the partial day at the start of the range. A day is added to the totals two
+hours after it ends, UTC. The totals are built in the background the first time
+someone opens a site's dashboard, so after upgrading an install with a lot of
+history the first views read raw events until the job catches up (about 5
+minutes for a year of 15 million events). Filtered views always read raw events.
+
 ## Development
 
 Requires Node 20+ and pnpm 10.
@@ -120,17 +128,18 @@ against `AURORA_TZDATA`; move them together or neither.
 
 ### Scripts
 
-| Command           | Description                       |
-| ----------------- | --------------------------------- |
-| `pnpm dev`        | Run the dashboard in development  |
-| `pnpm build`      | Build every workspace package     |
-| `pnpm test`       | Run the test suites               |
-| `pnpm typecheck`  | Typecheck every workspace package |
-| `pnpm lint`       | oxlint                            |
-| `pnpm format`     | oxfmt                             |
-| `pnpm db:migrate` | Apply migrations                  |
-| `pnpm db:seed`    | Seed sample data                  |
-| `pnpm db:studio`  | Open Drizzle Studio               |
+| Command           | Description                         |
+| ----------------- | ----------------------------------- |
+| `pnpm dev`        | Run the dashboard in development    |
+| `pnpm build`      | Build every workspace package       |
+| `pnpm test`       | Run the test suites                 |
+| `pnpm typecheck`  | Typecheck every workspace package   |
+| `pnpm lint`       | oxlint                              |
+| `pnpm format`     | oxfmt                               |
+| `pnpm db:migrate` | Apply migrations                    |
+| `pnpm db:seed`    | Seed sample data                    |
+| `pnpm db:rollup`  | Build every site's daily totals now |
+| `pnpm db:studio`  | Open Drizzle Studio                 |
 
 ### Layout
 

@@ -2,11 +2,14 @@ import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   doublePrecision,
   index,
+  integer,
   jsonb,
   numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -298,6 +301,123 @@ export const events = pgTable(
         sql`${t.screen_class} IS NULL OR ${t.screen_class} IN ('mobile', 'tablet', 'laptop', 'desktop')`,
       ),
     ];
+  },
+);
+
+/**
+ * Daily totals: what the dashboard would compute from `events`, computed once
+ * per site per finished UTC day and kept, so a long range reads one row per
+ * day instead of every event in it.
+ *
+ * Every figure here adds up exactly across days, which is what makes this
+ * possible without approximations. Counts add trivially. Distinct visitors and
+ * sessions add because neither can span two UTC days: `visitor_id` is an HMAC
+ * over the UTC date, and sessionization finds the open session through that
+ * id, so midnight ends every session. A window's distinct count is therefore
+ * the sum of its days' distinct counts.
+ *
+ * Only whole days that are over come from here; the partial day at each end of
+ * a window, and any day not rolled up yet, still read raw events (see
+ * rollups.server.ts). A dashboard with dimension filters reads raw events
+ * throughout: these totals are per dimension, and a filter crosses two.
+ */
+
+/** How far each site has been rolled up: every day before `rolled_until`. */
+export const rollupProgress = pgTable("rollup_progress", {
+  website_id: text("website_id")
+    .primaryKey()
+    .references(
+      () => {
+        return websites.id;
+      },
+      { onDelete: "cascade" },
+    ),
+  rolled_until: date("rolled_until", { mode: "string" }).notNull(),
+  updated_at: updatedAt(3),
+});
+
+const rolledUpSite = () => {
+  return text("website_id")
+    .notNull()
+    .references(
+      () => {
+        return websites.id;
+      },
+      { onDelete: "cascade" },
+    );
+};
+
+/** The headline figures, as sums. `avgDuration` is `duration_sum / timed_sessions`. */
+export const dailyTotals = pgTable(
+  "daily_totals",
+  {
+    website_id: rolledUpSite(),
+    day: date("day", { mode: "string" }).notNull(),
+    pageviews: integer("pageviews").notNull(),
+    visitors: integer("visitors").notNull(),
+    sessions: integer("sessions").notNull(),
+    bounces: integer("bounces").notNull(),
+    duration_sum: doublePrecision("duration_sum"),
+    timed_sessions: integer("timed_sessions").notNull(),
+  },
+  (t) => {
+    return [primaryKey({ columns: [t.website_id, t.day] })];
+  },
+);
+
+/**
+ * One row per panel value per day: every breakdown dimension, plus `goals` for
+ * custom events by name. `value` is the column coalesced to '' exactly as the
+ * live query groups it, and `count` is in the panel's own unit (pageviews, or
+ * sessions for the acquisition panels).
+ */
+export const dailyBreakdowns = pgTable(
+  "daily_breakdowns",
+  {
+    website_id: rolledUpSite(),
+    dimension: text("dimension").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    value: text("value").notNull(),
+    count: integer("count").notNull(),
+    visitors: integer("visitors").notNull(),
+  },
+  (t) => {
+    // Leads with the dimension: a panel reads one dimension over a day range.
+    return [primaryKey({ columns: [t.website_id, t.dimension, t.day, t.value] })];
+  },
+);
+
+/** Revenue per goal and currency, never merged across currencies. */
+export const dailyRevenue = pgTable(
+  "daily_revenue",
+  {
+    website_id: rolledUpSite(),
+    day: date("day", { mode: "string" }).notNull(),
+    name: text("name").notNull(),
+    currency: text("currency").notNull(),
+    // Unbounded numeric: a year of a site's sales can outgrow numeric(14,2).
+    total: numeric("total").notNull(),
+  },
+  (t) => {
+    return [primaryKey({ columns: [t.website_id, t.day, t.name, t.currency] })];
+  },
+);
+
+/**
+ * Pageviews per quarter hour, for the chart. Not per day: the chart buckets by
+ * the viewer's local day or hour, and those start on a quarter hour in UTC in
+ * every zone in use (offsets are multiples of 15 minutes), where a UTC day
+ * would split one local day across two.
+ */
+export const quarterViews = pgTable(
+  "quarter_views",
+  {
+    website_id: rolledUpSite(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+    views: integer("views").notNull(),
+  },
+  (t) => {
+    return [primaryKey({ columns: [t.website_id, t.at] })];
   },
 );
 
