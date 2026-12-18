@@ -1,6 +1,7 @@
 import { ArrowRightIcon, CircleAlertIcon } from "lucide-react";
 import { Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
+import { limitAuthAttempts } from "~/modules/auth/attempts.server";
 import { verify } from "~/modules/auth/hash.server";
 import { getUserByEmail } from "~/modules/auth/queries.server";
 import { safeRedirect } from "~/modules/auth/redirect";
@@ -33,6 +34,13 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export async function action({ request }: Route.ActionArgs) {
+  // Before the body is read and long before bcrypt runs.
+  const limited = limitAuthAttempts(request);
+
+  if (limited) {
+    return limited;
+  }
+
   const formData = await request.formData();
 
   const parsed = signInSchema.safeParse({
