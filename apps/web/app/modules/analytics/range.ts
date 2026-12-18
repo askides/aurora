@@ -40,3 +40,21 @@ export function isRangeKey(value: string | null): value is RangeKey {
 
 /** A preset by name, or a window pinned to two instants. */
 export type RangeSelection = { range: RangeKey } | { from: number; to: number };
+
+/**
+ * The range a `?range=` value names: a key (`LAST_30_DAYS`) or its short form
+ * (`30d`), which is what the readme's API example and most people type.
+ */
+export function rangeKeyOf(value: string): RangeKey | null {
+  if (isRangeKey(value)) {
+    return value;
+  }
+
+  for (const key of Object.keys(RANGES) as RangeKey[]) {
+    if (RANGES[key].short === value) {
+      return key;
+    }
+  }
+
+  return null;
+}

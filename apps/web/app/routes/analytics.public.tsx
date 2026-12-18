@@ -2,6 +2,7 @@ import { ArrowUpRightIcon } from "lucide-react";
 import { useEffect } from "react";
 import { AnalyticsDashboard } from "~/modules/analytics/components/dashboard";
 import { loadDashboard } from "~/modules/analytics/loader.server";
+import { limitPublicReads, loadPublicDashboard } from "~/modules/analytics/public.server";
 import { requireWebsiteAccess } from "~/modules/auth/website-access.server";
 import { embedOptions } from "~/modules/websites/embed";
 import {
@@ -38,11 +39,18 @@ export const headers: Route.HeadersFunction = ({ parentHeaders }) => {
  * threading — the check happens before anything renders.
  */
 export async function loader({ request, params }: Route.LoaderArgs) {
+  limitPublicReads(request);
+
   const website = await requireWebsiteAccess(request, params.id);
   const url = new URL(request.url);
 
+  // A private site opened here by a member is theirs alone, and is not kept.
+  const dashboard = website.is_public
+    ? loadPublicDashboard(params.id, url)
+    : loadDashboard(params.id, url);
+
   return {
-    ...(await loadDashboard(params.id, url)),
+    ...(await dashboard),
     ...embedOptions(url.searchParams),
     // Only the two fields the header shows are serialised: the rest of the row
     // (owner id, flags, timestamps) has no business reaching an anonymous

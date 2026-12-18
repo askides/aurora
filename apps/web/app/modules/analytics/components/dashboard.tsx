@@ -105,33 +105,27 @@ function changeOf(
   return current === null || previous === null ? undefined : as(current, previous);
 }
 
+// The short version of each explanation. The long one is in
+// docs/how-aurora-counts.md, which every hint links to.
 const SESSIONS_HINT =
-  "A visit: one person's run of pageviews, ended by half an hour without another — or by midnight UTC, which starts a fresh visit because the identifier a visit is tracked by rotates then. A visit that spans midnight UTC therefore counts twice, and each half that stopped at one page counts as a bounce. Bounce rate is measured over exactly these. Average visit is not — its denominator is only the visits that reported a duration, which is a smaller and differently-selected set; the tile beside it says which.";
+  "A visit: one person's run of pageviews. It ends after 30 minutes without a pageview, or at midnight UTC.";
 
 const BOUNCE_HINT =
-  "Share of sessions that left after a single pageview. Stated against the previous window in percentage points, since the change between two rates is not itself a rate.";
+  "Share of sessions that viewed a single page. The change is in percentage points.";
 
-const SOURCES_HINT =
-  "Where visits came from, counted once each at the pageview that started them — acquisition is a fact about an arrival, not about every page read afterwards. Channel buckets the same arrivals six ways: AI assistants when the visit came from a chatbot such as ChatGPT or Perplexity (by its host, or by the utm_source tag it adds to its own links), campaign whenever the link otherwise carried utm parameters, then search, social and referral by the referring host, and direct when there was no referrer to read. 'No referrer' on the Referrers tab is that same last group plus any campaign link that arrived without one, which is why the two tabs do not add up the same way. Read Direct as 'no referrer was readable', not as 'typed the address'. A visit also starts fresh after half an hour of inactivity and again at midnight UTC, and someone who then carries on through a link inside the site opens one whose referrer is the site's own previous page — which is discarded as a self-referral. The half-hour restart keeps whatever acquired the visit it continues instead of becoming Direct, so that source is counted twice for the one visit. The midnight restart cannot: the identifier a visit is tracked by rotates then, so there is nothing left to carry it from, and those land in Direct and in 'No referrer' alongside the real arrivals. One consequence to read the Sessions column with: it counts visits that *started* inside this range, while the Sessions tile counts every visit that was active in it — so a visit already running when the range opened is counted by the tile and listed nowhere here, and these rows will always total slightly less than it. " +
-  BAR_BASIS_HINT;
+const SOURCES_HINT = `Where visits came from, counted once per visit at the page that started it. Direct means no referrer could be read, not that the address was typed. ${BAR_BASIS_HINT}`;
 
-const PROPERTIES_HINT =
-  'The props your goals were reported with, as in aurora("purchase", { props: { plan: "pro" } }). One tab per property, busiest first; each row is a value and how many events carried it, across every goal that used that property. ' +
-  BAR_BASIS_HINT;
+const PROPERTIES_HINT = `The props sent with your goals. One tab per property; each row is a value and how many events carried it. ${BAR_BASIS_HINT}`;
 
-const PAGES_HINT =
-  "Top counts every view of a page. Entry counts visits by the page they started on, and Exit by the last page they read inside this range, so a visit still running when the range ends counts its latest page as the exit. Clicking an entry page keeps every page of the visits that started there. " +
-  BAR_BASIS_HINT;
+const PAGES_HINT = `Top counts every view of a page. Entry and Exit count visits by the first and last page they viewed in this range. ${BAR_BASIS_HINT}`;
 
-const CAMPAIGNS_HINT =
-  "The utm parameters on the link a visit arrived through, counted once per visit. Only the pageview that opened the visit is read, so a parameter picked up from a link inside the site is not an acquisition and is not counted here. Visits that carried no utm parameter are not listed at all — the absence of a campaign is not an unidentified one, and on a typical site it would be every row's worth of traffic sitting in a single row above them. What share of visits arrived through a campaign is the Campaign row under Sources, where it has a denominator. Like the Sources card, the Sessions column here counts visits that started inside this range rather than every visit active in it, so it does not reconcile with the Sessions tile. " +
-  BAR_BASIS_HINT;
+const CAMPAIGNS_HINT = `The utm parameters on the link a visit arrived through, counted once per visit. Visits with no utm parameters are not listed. ${BAR_BASIS_HINT}`;
 
 const DURATION_HINT =
-  "Time on page summed within a visit, then averaged across the visits that reported one — a five-page visit counts once. Only a page whose unload beacon arrives is timed, and that beacon is refused by many content blockers and never sent for a tab the system closes, so the visits behind this average are a subset of the visits counted beside it — and a subset that under-represents the ones which ended abruptly. Within a visit it is the same gap one step down: a visit that timed two of its five pages contributes two pages of time and still counts once. Stated against the previous window as a difference in time, not a percentage of it.";
+  "Time on page, added up within a visit and averaged over the visits that reported any. Blocked beacons leave visits out, so this covers fewer visits than Sessions.";
 
 const SCROLL_HINT =
-  "How far down the page visitors got, on average: each pageview counts its deepest point as a share of the page's height, and a page that fits on screen counts as read to the bottom. Reported by the same beacon as visit time, so it has the same gaps — views whose beacon was blocked or never sent are left out rather than counted as zero. Filter by a page to see how far that one is read.";
+  "How far down the page visitors got, on average. Views that reported no depth are left out, not counted as zero.";
 
 const NO_SCROLL_HINT =
   "No pageview in this window reported a scroll depth. Pages tracked by a script older than this feature, or whose beacons are blocked, have none.";
@@ -295,7 +289,8 @@ export function AnalyticsDashboard({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between gap-2">
+      {/* Wraps: on a phone the two groups do not fit on one line. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <RangePicker
           range={data.range}
           from={data.from}
@@ -304,7 +299,7 @@ export function AnalyticsDashboard({
           onChange={onRangeChange}
         />
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {segments && (
             <SegmentsMenu segments={segments} filters={data.filters} editable={editable} />
           )}
@@ -337,7 +332,7 @@ export function AnalyticsDashboard({
         aria-busy={pending}
         className={cn("flex flex-col gap-5 transition-opacity", pending && "opacity-60")}
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
           <StatCard
             label="Pageviews"
             value={formatCompactNumber(stats.visits)}

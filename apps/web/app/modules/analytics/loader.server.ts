@@ -7,7 +7,7 @@ import * as metrics from "./metrics.server";
 // that hands `tz` to Postgres, so the rule the loader turns into a 400 and the
 // rule the statement enforces are one function and cannot drift apart.
 import { isZoneName } from "./queries.server";
-import { CUSTOM_RANGE, DEFAULT_RANGE, isRangeKey, RANGES } from "./range";
+import { CUSTOM_RANGE, DEFAULT_RANGE, RANGES, rangeKeyOf } from "./range";
 import { getAnnotations } from "./saved.server";
 import { startOfZonedDay, zonedCalendarDay } from "./timezone";
 
@@ -43,7 +43,15 @@ function resolveWindow(url: URL) {
   // pair is an error rather than a silent fall back to the default range.
   if (fromParam === null && toParam === null) {
     const rangeParam = url.searchParams.get("range");
-    const range = isRangeKey(rangeParam) ? rangeParam : DEFAULT_RANGE;
+    const range = rangeParam ? rangeKeyOf(rangeParam) : DEFAULT_RANGE;
+
+    // Refused like a bad `from`, `to` or `tz`: answered with the default
+    // range instead, a caller asking for 30 days got 24 hours and no sign
+    // that anything was wrong.
+    if (range === null) {
+      throw new Response("range must be 24h, 7d or 30d", { status: 400 });
+    }
+
     const to = Date.now();
 
     // Exactly `days` x 24 hours, counted in milliseconds. This was date-fns
