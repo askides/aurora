@@ -38,7 +38,8 @@ export function ApiKeysCard({ keys, origin }: { keys: ApiKeyItem[]; origin: stri
           <code className="font-mono">Authorization: Bearer &lt;key&gt;</code> to{" "}
           <code className="font-mono">{origin}/api/v1/sites</code> or{" "}
           <code className="font-mono">/api/v1/sites/&lt;id&gt;/stats</code>, which takes the same
-          query string as the dashboard.
+          query string as the dashboard. The same key connects an AI assistant to{" "}
+          <code className="font-mono">{origin}/api/mcp</code>, Aurora&apos;s MCP server.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

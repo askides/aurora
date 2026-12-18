@@ -5,8 +5,11 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { ApiKeysCard } from "~/modules/api/components/api-keys-card";
 import { createKey, listKeys, MAX_KEYS, revokeKey } from "~/modules/api/keys.server";
-import { updateUser } from "~/modules/auth/queries.server";
+import { TwoFactorCard, type TwoFactorState } from "~/modules/auth/components/two-factor-card";
+import { getUser, updateUser } from "~/modules/auth/queries.server";
 import { requireUser, userSessionCookie } from "~/modules/auth/session.server";
+import { twoFactorAction } from "~/modules/auth/two-factor-actions.server";
+import { enrollment } from "~/modules/auth/two-factor.server";
 import { mailConfigured } from "~/modules/mail/mailer.server";
 import { mailAction } from "~/modules/reports/actions.server";
 import { MailCard } from "~/modules/reports/components/mail-card";
@@ -46,11 +49,20 @@ export const accountSchema = z.object({
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireUser(request);
 
-  const [keys, sites, subscriptions] = await Promise.all([
+  const [keys, sites, subscriptions, row] = await Promise.all([
     listKeys(user.id),
     getUserWebsites(user.id),
     getSubscriptions(user.id),
+    getUser(user.id),
   ]);
+
+  // Only what the card shows: the secret goes out while enrolling, because the
+  // person needs it to set up their app, and never once it is in force.
+  const twoFactor: TwoFactorState = row?.totp_enabled_at
+    ? { status: "on", since: row.totp_enabled_at, recoveryLeft: row.recovery_codes.length }
+    : row?.totp_secret
+      ? { status: "enrolling", ...(await enrollment(row.totp_secret, row.email)) }
+      : { status: "off" };
 
   return {
     user,
@@ -61,13 +73,14 @@ export async function loader({ request }: Route.LoaderArgs) {
     }),
     subscriptions,
     mailEnabled: mailConfigured(),
+    twoFactor,
   };
 }
 
 export async function action({ request }: Route.ActionArgs) {
   const user = await requireUser(request);
   const formData = await request.formData();
-  const mail = await mailAction(user.id, formData);
+  const mail = (await twoFactorAction(user.id, formData)) ?? (await mailAction(user.id, formData));
 
   if (mail) {
     return mail;
@@ -252,6 +265,8 @@ export default function Account({ loaderData, actionData }: Route.ComponentProps
           </Button>
         </div>
       </Form>
+
+      <TwoFactorCard state={loaderData.twoFactor} />
 
       <MailCard
         sites={loaderData.sites}

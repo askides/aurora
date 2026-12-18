@@ -21,6 +21,7 @@ export default [
   route("invite/:token", "routes/invite.tsx"),
 
   route("signin", "routes/signin.tsx"),
+  route("signin/verify", "routes/signin.verify.tsx"),
   route("signup", "routes/signup.tsx"),
   route("signout", "routes/signout.tsx"),
 
@@ -34,6 +35,9 @@ export default [
   // The stats API, authenticated by an API key from the account page.
   route("api/v1/sites", "routes/api/v1.sites.ts"),
   route("api/v1/sites/:id/stats", "routes/api/v1.stats.ts"),
+
+  // The MCP server, for AI assistants, authenticated by the same API keys.
+  route("api/mcp", "routes/api/mcp.ts"),
 
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;
