@@ -1,8 +1,6 @@
 /**
- * Postgres error shapes, kept apart from db.server so that reading one costs
- * nothing: importing db.server constructs the connection pool, and a suite that
- * stubs the pool would otherwise have to stub this too — mocking away the logic
- * it came to test.
+ * Postgres error shapes, kept apart from db.server so that a suite that stubs
+ * the database doesn't stub this too — mocking away the logic it came to test.
  */
 
 /**

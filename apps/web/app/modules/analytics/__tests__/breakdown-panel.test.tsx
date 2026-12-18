@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BreakdownPanel } from "../components/breakdown-panel";
 import { ROW_CAP } from "../components/panel";
 
-// jest-dom's matchers are not registered by test/setup.ts, so everything here
+// The suite registers no jest-dom matchers, so everything here
 // asserts on plain DOM.
 afterEach(cleanup);
 

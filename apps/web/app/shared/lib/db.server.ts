@@ -1,4 +1,4 @@
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "~/db/schema";
 
@@ -32,12 +32,44 @@ function createPool() {
   return pool;
 }
 
-const pool = globalForDb.pool ?? createPool();
+type Database = NodePgDatabase<typeof schema> & { $client: Pool };
 
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.pool = pool;
+let instance: Database | undefined;
+
+/**
+ * The database, connected on first use rather than at import.
+ *
+ * Importing this module is cheap and never throws, so a test that only touches
+ * code beside a query, or that stubs `pg`, doesn't need a DATABASE_URL, and a
+ * suite can still point DATABASE_URL somewhere else before its first query.
+ */
+function connect(): Database {
+  if (instance) {
+    return instance;
+  }
+
+  const pool = globalForDb.pool ?? createPool();
+
+  if (process.env.NODE_ENV !== "production") {
+    globalForDb.pool = pool;
+  }
+
+  instance = drizzle(pool, { schema, casing: "snake_case" });
+
+  return instance;
 }
 
-export const db = drizzle(pool, { schema, casing: "snake_case" });
+/**
+ * Stands in for the drizzle instance so call sites keep writing `db.select()`.
+ * Every property read is forwarded to the real one, created on the first read.
+ */
+export const db = new Proxy({} as Database, {
+  get(_target, property) {
+    const target = connect();
+    const value: unknown = Reflect.get(target, property, target);
+
+    return typeof value === "function" ? value.bind(target) : value;
+  },
+});
 
 export { schema };

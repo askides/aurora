@@ -14,7 +14,6 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["app/**/*.test.{ts,tsx}"],
-    setupFiles: ["./test/setup.ts"],
     // Servers run UTC, so the suite defaults to it for reproducibility.
     //
     // This is a blind spot as much as a convenience: pinning the zone here is

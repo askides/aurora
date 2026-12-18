@@ -65,7 +65,7 @@ const ENV_FILE = resolve(WEB, ".env");
  * repo reads it, because that file is what `pnpm dev`, `db:migrate` and
  * `db:seed` all connect through — a suite that ignored it would skip on the
  * machine of everyone whose Postgres is not on the default port. `loadEnvFile`
- * leaves an already-set variable alone and test/setup.ts has always already set
+ * leaves an already-set variable alone, and the shell or CI may already have set
  * one, hence the delete.
  *
  * AURORA_TEST_DATABASE_URL outranks it, for a CI service container or a second
@@ -168,8 +168,8 @@ type Beacon = { url: string; body: Record<string, unknown> };
 type Visitor = { ip: string; ua?: string; country?: string };
 
 let admin: Client;
-// Imported dynamically and separately: db.server reads DATABASE_URL at import,
-// and the two query modules are owned by different features.
+// Imported dynamically and separately: db.server reads DATABASE_URL on its
+// first query, and the two query modules are owned by different features.
 let database: typeof import("~/shared/lib/db.server");
 let users: typeof import("~/modules/auth/queries.server");
 let sites: typeof import("~/modules/websites/queries.server");
@@ -228,8 +228,8 @@ e2e("a beacon's whole journey", () => {
     // schema built by the real migrations, not a copy of anyone's data.
     await admin.query(`CREATE DATABASE "${SCRATCH}" TEMPLATE template0`);
 
-    // Read once at import by db.server, so it has to be in place before the
-    // first of these dynamic imports and not one line later.
+    // Read once by db.server, on the first query, so it has to be in place
+    // before any of the modules below touches the database.
     process.env.DATABASE_URL = scratchUrl();
 
     database = await import("~/shared/lib/db.server");
