@@ -48,6 +48,9 @@ vi.mock("pg", async (importOriginal) => {
   return { ...actual, default: { ...actual, Pool }, Pool };
 });
 
+// The stub pool never connects, but db.server still wants a URL to hand it.
+vi.stubEnv("DATABASE_URL", "postgres://stub@localhost/stub");
+
 beforeEach(() => {
   statements.length = 0;
   answers.clear();
