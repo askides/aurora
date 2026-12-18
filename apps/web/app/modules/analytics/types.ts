@@ -87,6 +87,12 @@ export type Statistics = {
    * made the dashboard state a measurement it never took.
    */
   avgDuration: number | null;
+  /**
+   * The average of each pageview's deepest scroll, as a ratio of the page's
+   * height (0.62 is 62%). Null when no pageview in the window reported one:
+   * trackers older than the column, or beacons that never arrived.
+   */
+  avgScroll: number | null;
 };
 
 /**
