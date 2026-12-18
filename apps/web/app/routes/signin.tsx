@@ -65,7 +65,7 @@ export async function action({ request }: Route.ActionArgs) {
   // The hidden field is as untrusted as the query string it was filled from.
   const redirectTo = safeRedirect(formData.get("redirectTo")?.toString());
 
-  return createUserSession(user.id, redirectTo);
+  return createUserSession(user, redirectTo);
 }
 
 export default function SignIn({ loaderData, actionData }: Route.ComponentProps) {
