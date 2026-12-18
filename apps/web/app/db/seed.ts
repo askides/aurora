@@ -3,7 +3,8 @@ import { faker } from "@faker-js/faker";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { createId } from "./id";
-import { events, users, websites } from "./schema";
+import { annotations, events, funnels, segments, users, websites } from "./schema";
+import type { FunnelStepRow } from "./schema";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -238,6 +239,8 @@ const SOURCES: { weight: number; value: Source }[] = [
   },
 ];
 
+const SIGNUP_PAGE = "/pricing";
+
 /** Most visits land on one page and leave; without that skew the bounce rate
  * comes out at a number no real site has ever reported. */
 const VIEWS_PER_SESSION = [
@@ -246,6 +249,19 @@ const VIEWS_PER_SESSION = [
   { weight: 15, value: 3 },
   { weight: 9, value: 4 },
   { weight: 6, value: 5 },
+];
+
+/** Lower bounds of a tens bucket, skewed to the top of the page. */
+const SCROLL_DEPTHS = [
+  { weight: 4, value: 10 },
+  { weight: 6, value: 20 },
+  { weight: 8, value: 30 },
+  { weight: 9, value: 40 },
+  { weight: 9, value: 50 },
+  { weight: 8, value: 60 },
+  { weight: 7, value: 70 },
+  { weight: 6, value: 80 },
+  { weight: 9, value: 90 },
 ];
 
 /** Office hours in UTC, so the hourly buckets have a shape to draw. */
@@ -261,6 +277,33 @@ const SITES = [
     name: "Aurora",
     url: "https://aurora.dev",
     is_public: true,
+    funnels: [
+      {
+        name: "Signup",
+        steps: [
+          { kind: "page", value: "/" },
+          { kind: "page", value: "/pricing" },
+          { kind: "event", value: "signup_started" },
+          { kind: "event", value: "signup_completed" },
+        ],
+      },
+      {
+        name: "Blog to install",
+        steps: [
+          { kind: "page", value: "/blog/*" },
+          { kind: "page", value: "/docs/install" },
+        ],
+      },
+    ] satisfies { name: string; steps: FunnelStepRow[] }[],
+    segments: [
+      { name: "Search from Italy", query: "channel=search&country=IT" },
+      { name: "Launch week", query: "utm_campaign=launch-week" },
+    ],
+    // Days ago, so the notes land inside the 30 day window whenever it is seeded.
+    annotations: [
+      { daysAgo: 21, note: "Launched on Hacker News" },
+      { daysAgo: 6, note: "New pricing page" },
+    ],
     paths: [
       { weight: 30, value: "/" },
       { weight: 14, value: "/pricing" },
@@ -276,6 +319,17 @@ const SITES = [
     name: "Field Notes",
     url: "https://notes.example.com",
     is_public: false,
+    funnels: [
+      {
+        name: "Reader to subscriber",
+        steps: [
+          { kind: "page", value: "/posts/*" },
+          { kind: "event", value: "newsletter_subscribe" },
+        ],
+      },
+    ] satisfies { name: string; steps: FunnelStepRow[] }[],
+    segments: [{ name: "Mobile readers", query: "device=mobile" }],
+    annotations: [{ daysAgo: 12, note: "Postgres post went out" }],
     paths: [
       { weight: 26, value: "/" },
       { weight: 18, value: "/posts/postgres-index-only-scans" },
@@ -287,9 +341,9 @@ const SITES = [
   },
 ];
 
+/** Goals fired from any page. Signups are left out: they follow the pricing
+ * page (see SIGNUP_PAGE) so the Signup funnel narrows the way a real one does. */
 const CUSTOM_EVENTS = [
-  { weight: 6, value: "signup_started" },
-  { weight: 3, value: "signup_completed" },
   { weight: 5, value: "docs_search" },
   { weight: 4, value: "newsletter_subscribe" },
   { weight: 2, value: "checkout_completed" },
@@ -380,6 +434,9 @@ function generate(website: { id: string }, paths: { weight: number; value: strin
         // across a session lands on the same figure the timeline shows.
         const gap = faker.number.int({ min: 20_000, max: 5 * MINUTE_MS });
         const path = faker.helpers.weightedArrayElement(paths);
+        // A slice of pageviews never report: the beacon is lost, or the tab
+        // is killed. Those have to stay null rather than count as zero.
+        const reported = faker.datatype.boolean({ probability: 0.88 });
 
         rows.push({
           website_id: website.id,
@@ -394,9 +451,13 @@ function generate(website: { id: string }, paths: { weight: number; value: strin
           // Cleared on every earlier row the moment a second view arrives, so
           // a bounce is only ever a session that stopped at one page.
           is_a_bounce: views === 1,
-          // A slice of pageviews never report: the beacon is lost, or the tab
-          // is killed. Those have to stay null rather than count as zero.
-          duration: faker.datatype.boolean({ probability: 0.12 }) ? null : gap,
+          duration: reported ? gap : null,
+          // Written by the same beacon as the duration, so it is missing on
+          // the same rows; most readers stop before the end of the page.
+          scroll_depth: reported
+            ? faker.helpers.weightedArrayElement(SCROLL_DEPTHS) +
+              faker.number.int({ min: 0, max: 9 })
+            : null,
           ...source,
           ...device,
           ...place,
@@ -406,9 +467,25 @@ function generate(website: { id: string }, paths: { weight: number; value: strin
           created_at: new Date(at),
         });
 
-        if (faker.datatype.boolean({ probability: 0.07 })) {
-          const name = faker.helpers.weightedArrayElement(CUSTOM_EVENTS);
+        const goals: string[] = [];
+
+        if (path === SIGNUP_PAGE && faker.datatype.boolean({ probability: 0.35 })) {
+          goals.push("signup_started");
+
+          if (faker.datatype.boolean({ probability: 0.55 })) {
+            goals.push("signup_completed");
+          }
+        } else if (faker.datatype.boolean({ probability: 0.12 })) {
+          goals.push(faker.helpers.weightedArrayElement(CUSTOM_EVENTS));
+        }
+
+        let goalAt = at;
+
+        for (const name of goals) {
           const paid = name === "checkout_completed";
+
+          // In order and before the next view, so a funnel counts each step.
+          goalAt += faker.number.int({ min: 1_000, max: 15_000 });
 
           rows.push({
             website_id: website.id,
@@ -430,7 +507,7 @@ function generate(website: { id: string }, paths: { weight: number; value: strin
             props: propsFor(name),
             revenue: paid ? faker.number.float({ min: 9, max: 499, fractionDigits: 2 }) : null,
             currency: paid ? faker.helpers.arrayElement(["EUR", "USD", "GBP"]) : null,
-            created_at: new Date(at + faker.number.int({ min: 1_000, max: 30_000 })),
+            created_at: new Date(goalAt),
           });
         }
 
@@ -496,6 +573,36 @@ async function main() {
   for (const batch of batches(rows, 500)) {
     await db.insert(events).values(batch);
   }
+
+  const startOfToday = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+
+  await db.insert(funnels).values(
+    created.flatMap((website, index) => {
+      return SITES[index].funnels.map((funnel) => {
+        return { website_id: website.id, ...funnel };
+      });
+    }),
+  );
+
+  await db.insert(segments).values(
+    created.flatMap((website, index) => {
+      return SITES[index].segments.map((segment) => {
+        return { website_id: website.id, ...segment };
+      });
+    }),
+  );
+
+  await db.insert(annotations).values(
+    created.flatMap((website, index) => {
+      return SITES[index].annotations.map(({ daysAgo, note }) => {
+        return {
+          website_id: website.id,
+          at: new Date(startOfToday - daysAgo * DAY_MS + 9 * HOUR_MS),
+          note,
+        };
+      });
+    }),
+  );
 
   console.log(`${user.email}: ${created.length} websites, ${rows.length} events over ${DAYS} days`);
 }
