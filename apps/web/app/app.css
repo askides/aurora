@@ -297,6 +297,12 @@
     @apply bg-sidebar text-foreground;
   }
 
+  /* An embed asked to blend into the page around it. */
+  html[data-embed="transparent"],
+  html[data-embed="transparent"] body {
+    background: transparent;
+  }
+
   ::selection {
     background-color: color-mix(in oklch, var(--primary) 22%, transparent);
   }
