@@ -1,3 +1,4 @@
+import { autoOptions, listen, NOT_FOUND } from "./auto";
 import { boundProps, boundRevenue, clamp, normalizePath, readUtm } from "./payload";
 import { send } from "./transport";
 import type { AuroraApi, EventOptions, Utm } from "./types";
@@ -1029,6 +1030,25 @@ guard(() => {
     );
 
     view();
+
+    // Opt-in, attribute by attribute, and nothing at all without one. Every
+    // report is a plain `aurora()` call, so it is held, bounded and sent exactly
+    // as a site's own event would be.
+    if (script) {
+      listen(
+        autoOptions(script),
+        (name, props) => {
+          api(name, { props });
+        },
+        guard,
+      );
+
+      // On the not-found page's own tag: one 404 per document, against the path
+      // the view above just recorded.
+      if (script.hasAttribute("aurora-404")) {
+        api(NOT_FOUND);
+      }
+    }
   };
 
   /**

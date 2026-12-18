@@ -6,7 +6,7 @@ Open, cookie-free website analytics you host yourself.
 
 Aurora measures your traffic without storing anything on your visitors' devices
 — no cookies, no `localStorage`, no fingerprinting — and keeps every event in a
-Postgres database you control. The tracking script is 2.4 KB over the wire.
+Postgres database you control. The tracking script is about 3 KB over the wire.
 
 [![Release](https://img.shields.io/github/v/release/askides/aurora?style=flat-square)](https://github.com/askides/aurora/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](#license)
@@ -81,6 +81,16 @@ aurora("purchase", {
 ```
 
 Props take scalars only, up to 24 keys. Revenue currencies are ISO-4217.
+
+The script can also report some events by itself. Each one is off until you add
+its attribute to the script tag, and each lands in Goals like any other event:
+
+| Attribute          | Reports                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| `aurora-outbound`  | `Outbound link`: a click on a link to another site, with its URL (query and fragment cut). |
+| `aurora-downloads` | `File download`: a click on a link to a file. Add extensions as a value: `="sketch,fig"`.  |
+| `aurora-forms`     | `Form submit`: a form being submitted, named by its id, name or action path.               |
+| `aurora-404`       | `404`: put it on the tag of your not-found page to count the paths people could not find.  |
 
 ## What the dashboard shows
 
