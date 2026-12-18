@@ -440,6 +440,7 @@ describe("loadDashboard", () => {
     sessions: 2,
     bounces: 1,
     avgDuration: 1000,
+    avgScroll: null,
   };
 
   const panels = {} as Breakdowns;

@@ -94,7 +94,8 @@ its attribute to the script tag, and each lands in Goals like any other event:
 
 ## What the dashboard shows
 
-Visits, unique visitors, sessions, bounce rate and average session duration over
+Visits, unique visitors, sessions, bounce rate, average session duration and
+scroll depth over
 a range you pick, in a timezone you pick, on a Recharts timeseries. Breakdowns
 cover pages, referrers, acquisition channels, countries, browsers, operating
 systems, devices, languages and the full set of UTM parameters, plus custom

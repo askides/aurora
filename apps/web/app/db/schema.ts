@@ -7,6 +7,7 @@ import {
   jsonb,
   numeric,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -153,6 +154,13 @@ export const events = pgTable(
     // Nullable: "never measured" must stay distinguishable from "lasted 0ms",
     // otherwise unreported pageviews drag the average visit time down.
     duration: doublePrecision("duration"),
+    /**
+     * How far down the page the visitor got, in whole percent, at its deepest.
+     * Written by the same beacon as `duration` and, like it, in no index, so the
+     * UPDATE stays HOT. Null where no beacon arrived, kept apart from 0 for the
+     * same reason `duration` is.
+     */
+    scroll_depth: smallint("scroll_depth"),
     // Hostname only, `www.` stripped, self-referrals dropped. The full URL is a
     // path on somebody else's site: PII we would never display and must not
     // keep just because the browser offered it.
@@ -284,6 +292,10 @@ export const events = pgTable(
       // Every one of them is resolved once at ingest and grouped on at read time,
       // so an unexpected value would not fail anything: it would quietly stop
       // being counted anywhere, which is the failure that takes longest to see.
+      check(
+        "events_scroll_depth_range",
+        sql`${t.scroll_depth} IS NULL OR (${t.scroll_depth} >= 0 AND ${t.scroll_depth} <= 100)`,
+      ),
       check("events_type_valid", sql`${t.type} IN ('pageview', 'event')`),
       check(
         "events_channel_valid",

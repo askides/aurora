@@ -122,6 +122,12 @@ const CAMPAIGNS_HINT =
 const DURATION_HINT =
   "Time on page summed within a visit, then averaged across the visits that reported one — a five-page visit counts once. Only a page whose unload beacon arrives is timed, and that beacon is refused by many content blockers and never sent for a tab the system closes, so the visits behind this average are a subset of the visits counted beside it — and a subset that under-represents the ones which ended abruptly. Within a visit it is the same gap one step down: a visit that timed two of its five pages contributes two pages of time and still counts once. Stated against the previous window as a difference in time, not a percentage of it.";
 
+const SCROLL_HINT =
+  "How far down the page visitors got, on average: each pageview counts its deepest point as a share of the page's height, and a page that fits on screen counts as read to the bottom. Reported by the same beacon as visit time, so it has the same gaps — views whose beacon was blocked or never sent are left out rather than counted as zero. Filter by a page to see how far that one is read.";
+
+const NO_SCROLL_HINT =
+  "No pageview in this window reported a scroll depth. Pages tracked by a script older than this feature, or whose beacons are blocked, have none.";
+
 const NO_DURATION_HINT =
   "No pageview in this window reported how long it stayed open, so there is no average to show. That is not the same as an average of zero.";
 
@@ -307,7 +313,7 @@ export function AnalyticsDashboard({
         aria-busy={pending}
         className={cn("flex flex-col gap-5 transition-opacity", pending && "opacity-60")}
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <StatCard
             label="Pageviews"
             value={formatCompactNumber(stats.visits)}
@@ -345,6 +351,12 @@ export function AnalyticsDashboard({
             value={formatDuration(stats.avgDuration)}
             trend={changeOf(stats.avgDuration, previousStats.avgDuration, durationChange)}
             hint={stats.avgDuration === null ? NO_DURATION_HINT : DURATION_HINT}
+          />
+          <StatCard
+            label="Scroll depth"
+            value={stats.avgScroll === null ? NO_DATA : formatPercent(stats.avgScroll, 0)}
+            trend={changeOf(stats.avgScroll, previousStats.avgScroll, pointChange)}
+            hint={stats.avgScroll === null ? NO_SCROLL_HINT : SCROLL_HINT}
           />
         </div>
 
