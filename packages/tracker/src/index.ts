@@ -1,10 +1,4 @@
-import {
-  boundProps,
-  boundRevenue,
-  clamp,
-  normalizePath,
-  readUtm,
-} from "./payload";
+import { boundProps, boundRevenue, clamp, normalizePath, readUtm } from "./payload";
 import { send } from "./transport";
 import type { AuroraApi, EventOptions, Utm } from "./types";
 
@@ -76,9 +70,7 @@ type Private = Navigator & { globalPrivacyControl?: boolean };
  */
 type Hinted = Navigator & {
   userAgentData?: {
-    getHighEntropyValues?: (
-      hints: string[]
-    ) => Promise<{ platformVersion?: unknown } | null>;
+    getHighEntropyValues?: (hints: string[]) => Promise<{ platformVersion?: unknown } | null>;
   };
 };
 
@@ -88,15 +80,15 @@ type Hinted = Navigator & {
  * history methods, the listeners, `window.aurora` — goes through this, so the
  * worst a bug in this script can cost anybody is a beacon.
  */
-const guard =
-  <A extends unknown[]>(fn: (...args: A) => void) =>
-  (...args: A): void => {
+const guard = <A extends unknown[]>(fn: (...args: A) => void) => {
+  return (...args: A): void => {
     try {
       fn(...args);
     } catch {
       // A tracker is never worth an exception in someone else's console.
     }
   };
+};
 
 /**
  * `crypto.randomUUID` is secure-context only, and a self-hosted install served
@@ -105,14 +97,13 @@ const guard =
  * unique index on `view_token` and nothing more: it is never secret, never
  * stored, and meaningless the moment the page is gone.
  */
-const random = () => Math.random().toString(36).slice(2);
+const random = () => {
+  return Math.random().toString(36).slice(2);
+};
 
 const token = (): string => {
   try {
-    if (
-      typeof crypto !== "undefined" &&
-      typeof crypto.randomUUID === "function"
-    ) {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
       return crypto.randomUUID();
     }
   } catch {
@@ -158,9 +149,7 @@ const source = (referrer: string): string | undefined => {
   try {
     const url = new URL(referrer);
 
-    return url.protocol === "http:" || url.protocol === "https:"
-      ? url.origin
-      : undefined;
+    return url.protocol === "http:" || url.protocol === "https:" ? url.origin : undefined;
   } catch {
     return undefined;
   }
@@ -287,10 +276,9 @@ guard(() => {
    * the browser hands back null.
    */
   const current = doc.currentScript;
+
   const script = (
-    current?.hasAttribute("aurora-id")
-      ? current
-      : doc.querySelector("script[aurora-id]")
+    current?.hasAttribute("aurora-id") ? current : doc.querySelector("script[aurora-id]")
   ) as HTMLScriptElement | null;
 
   const wid = script?.getAttribute("aurora-id");
@@ -316,6 +304,7 @@ guard(() => {
 
   if (!wid || !src) {
     install(inert);
+
     return;
   }
 
@@ -324,6 +313,7 @@ guard(() => {
   // question: about:blank has no host, a data: URL sometimes does.
   if (location.protocol !== "http:" && location.protocol !== "https:") {
     install(inert);
+
     return;
   }
 
@@ -334,6 +324,7 @@ guard(() => {
    */
   if (nav.doNotTrack === "1" || nav.globalPrivacyControl === true) {
     install(inert);
+
     return;
   }
 
@@ -364,6 +355,7 @@ guard(() => {
     durationUrl = new URL("collect/duration", base).href;
   } catch {
     install(inert);
+
     return;
   }
 
@@ -593,11 +585,7 @@ guard(() => {
    * changes nothing about the beacon and one thing about the view; see `fired`
    * below.
    */
-  const event = (
-    name: string,
-    options: EventOptions | undefined,
-    held: boolean
-  ) => {
+  const event = (name: string, options: EventOptions | undefined, held: boolean) => {
     // A nameless event is a 422 for the whole beacon. A call the page got
     // wrong should cost the page its event, not the pageview behind it.
     if (typeof name !== "string" || !name) {
@@ -671,6 +659,7 @@ guard(() => {
     // Held rather than sent while a prerender is still a prerender.
     if (!ready) {
       hold(name, options);
+
       return;
     }
 
@@ -702,10 +691,11 @@ guard(() => {
    * `LOADING` the loading branch expires and each view falls back to the same
    * one-second window the loaded branch gives it.
    */
-  const anchor = () =>
-    document.readyState === "complete"
+  const anchor = () => {
+    return document.readyState === "complete"
       ? Math.max(born, settled)
       : Math.max(born, Math.min(clock(), started + LOADING));
+  };
 
   /**
    * Whether a `replaceState` arriving now is a mount-time correction of the
@@ -738,8 +728,9 @@ guard(() => {
    * endpoint slower than the window redirects too late to be corrected, and
    * books the second pageview it books today.
    */
-  const correcting = () =>
-    Boolean(vid) && !acted && !fired && clock() - anchor() <= SETTLE;
+  const correcting = () => {
+    return Boolean(vid) && !acted && !fired && clock() - anchor() <= SETTLE;
+  };
 
   /**
    * The correction itself: one beacon that moves the row already written to the
@@ -781,6 +772,7 @@ guard(() => {
   const route = (push: boolean) => {
     if (!push && correcting()) {
       correct();
+
       return;
     }
 
@@ -819,7 +811,7 @@ guard(() => {
           pushed = false;
           route(burst);
         }),
-        0
+        0,
       );
     } catch {
       // Dropped with the navigation it belonged to, so a push that never ran
@@ -850,10 +842,7 @@ guard(() => {
       return;
     }
 
-    history[name] = function (
-      this: History,
-      ...args: Parameters<History["pushState"]>
-    ) {
+    history[name] = function (this: History, ...args: Parameters<History["pushState"]>) {
       // Called through first and untouched: a SecurityError the host's own call
       // was going to raise must still reach it, and nothing may read `location`
       // before it has moved.
@@ -904,7 +893,7 @@ guard(() => {
       "popstate",
       guard(() => {
         schedule(true);
-      })
+      }),
     );
 
     /**
@@ -926,7 +915,7 @@ guard(() => {
       "load",
       guard(() => {
         settled = clock();
-      })
+      }),
     );
 
     const act = guard(() => {
@@ -961,7 +950,7 @@ guard(() => {
       "hashchange",
       guard(() => {
         schedule(true);
-      })
+      }),
     );
 
     /**
@@ -976,6 +965,7 @@ guard(() => {
         if (document.visibilityState === "hidden") {
           stop();
           flush();
+
           return;
         }
 
@@ -1008,7 +998,7 @@ guard(() => {
         }
 
         resume();
-      })
+      }),
     );
 
     window.addEventListener(
@@ -1016,7 +1006,7 @@ guard(() => {
       guard(() => {
         stop();
         flush();
-      })
+      }),
     );
 
     /**
@@ -1035,7 +1025,7 @@ guard(() => {
           path = "";
           view();
         }
-      })
+      }),
     );
 
     view();
@@ -1084,6 +1074,7 @@ guard(() => {
   const boot = guard(() => {
     if (doc.prerendering) {
       doc.addEventListener("prerenderingchange", boot, { once: true });
+
       return;
     }
 

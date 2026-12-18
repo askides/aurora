@@ -152,12 +152,7 @@ function daysBefore(day: Date, days: number) {
  * the shared instant belongs to this window and to no other. A
  * `previous.end = from - 1` patch would leave a millisecond in neither.
  */
-function previousWindow(
-  from: number,
-  to: number,
-  tz: string,
-  { pinned }: { pinned: boolean }
-) {
+function previousWindow(from: number, to: number, tz: string, { pinned }: { pinned: boolean }) {
   if (pinned) {
     const start = zonedDayPosition(from, tz);
     const end = zonedDayPosition(to, tz);

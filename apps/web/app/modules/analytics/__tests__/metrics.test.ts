@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as metrics from "../metrics.server";
 import { BREAKDOWN_DIMENSIONS } from "../queries.server";
 
-const { answers, statements } = vi.hoisted(() => ({
-  /** SQL fragment identifying a query ⇒ the rows Postgres would answer with. */
-  answers: new Map<string, unknown[]>(),
-  statements: [] as { text: string; params: unknown[] }[],
-}));
+const { answers, statements } = vi.hoisted(() => {
+  return {
+    /** SQL fragment identifying a query ⇒ the rows Postgres would answer with. */
+    answers: new Map<string, unknown[]>(),
+    statements: [] as { text: string; params: unknown[] }[],
+  };
+});
 
 /**
  * The connection pool is the seam, not the query layer.
@@ -57,8 +59,9 @@ beforeEach(() => {
  * select list in order; the two statements written as `db.execute` (the
  * timeseries and the goals) come back as objects keyed by column name.
  */
-const answer = (fragment: string, rows: unknown[]) =>
-  answers.set(fragment, rows);
+const answer = (fragment: string, rows: unknown[]) => {
+  return answers.set(fragment, rows);
+};
 
 /** The single statement one metric call issues. */
 async function statementFor(run: () => Promise<unknown>) {
@@ -75,9 +78,11 @@ async function statementFor(run: () => Promise<unknown>) {
  * truncations that were supposed to be the same one and weren't.
  */
 function truncations({ text, params }: { text: string; params: unknown[] }) {
-  return [
-    ...text.matchAll(/date_trunc\(\$(\d+), [^)]*AT TIME ZONE \$(\d+)\)/g),
-  ].map(([, unit, tz]) => [params[Number(unit) - 1], params[Number(tz) - 1]]);
+  return [...text.matchAll(/date_trunc\(\$(\d+), [^)]*AT TIME ZONE \$(\d+)\)/g)].map(
+    ([, unit, tz]) => {
+      return [params[Number(unit) - 1], params[Number(tz) - 1]];
+    },
+  );
 }
 
 const window = { start: Date.UTC(2026, 0, 1), end: Date.UTC(2026, 0, 31) };
@@ -109,12 +114,20 @@ describe("timeseries", () => {
         tz: "UTC",
       });
 
-      expect(points.map((point) => point.timeseries)).toEqual([
+      expect(
+        points.map((point) => {
+          return point.timeseries;
+        }),
+      ).toEqual([
         "2026-01-01T00:00:00.000Z",
         "2026-01-02T00:00:00.000Z",
         "2026-01-03T00:00:00.000Z",
       ]);
-      expect(points.map((point) => point.count)).toEqual([0, 7, 0]);
+      expect(
+        points.map((point) => {
+          return point.count;
+        }),
+      ).toEqual([0, 7, 0]);
     } finally {
       process.env.TZ = tokyo;
     }
@@ -131,9 +144,7 @@ describe("timeseries", () => {
     process.env.TZ = "Asia/Tokyo";
 
     try {
-      answer("generate_series(", [
-        { ts: new Date("2026-01-02T00:00:00"), count: 5 },
-      ]);
+      answer("generate_series(", [{ ts: new Date("2026-01-02T00:00:00"), count: 5 }]);
 
       const [point] = await metrics.timeseries("wid", {
         start: Date.UTC(2026, 0, 1),
@@ -156,9 +167,9 @@ describe("timeseries", () => {
     // that stopped one bucket short and the newest bucket's views were dropped.
     // Both sides now truncate through the same expression on the same
     // parameters, which is the property that makes a disagreement impossible.
-    const statement = await statementFor(() =>
-      metrics.timeseries("wid", { ...window, unit: "day", tz: "Europe/Rome" })
-    );
+    const statement = await statementFor(() => {
+      return metrics.timeseries("wid", { ...window, unit: "day", tz: "Europe/Rome" });
+    });
 
     expect(statement.text).toContain("generate_series(");
     expect(truncations(statement)).toEqual([
@@ -172,14 +183,14 @@ describe("timeseries", () => {
   });
 
   it("asks for a half-open window, the same one the statistics use", async () => {
-    const { text } = await statementFor(() =>
-      metrics.timeseries("wid", {
+    const { text } = await statementFor(() => {
+      return metrics.timeseries("wid", {
         start: 0,
         end: 1_000,
         unit: "hour",
         tz: "UTC",
-      })
-    );
+      });
+    });
 
     expect(text).toContain(`"events"."created_at" >= $`);
     expect(text).toContain(`"events"."created_at" < $`);
@@ -193,7 +204,7 @@ describe("timeseries", () => {
         end: Date.UTC(2026, 0, 2),
         unit: "fortnight",
         tz: "UTC",
-      })
+      }),
     ).rejects.toThrow(/Invalid unit/);
   });
 
@@ -202,11 +213,11 @@ describe("timeseries", () => {
     // because a bare numeric zone is POSIX. Nothing downstream can reconcile
     // the two, and no picker and no browser produces one, so it is not a zone.
     await expect(
-      metrics.timeseries("wid", { ...window, unit: "day", tz: "+05:30" })
+      metrics.timeseries("wid", { ...window, unit: "day", tz: "+05:30" }),
     ).rejects.toThrow(/Invalid time zone/);
 
     await expect(
-      metrics.timeseries("wid", { ...window, unit: "day", tz: "Asia/Kolkata" })
+      metrics.timeseries("wid", { ...window, unit: "day", tz: "Asia/Kolkata" }),
     ).resolves.toEqual([]);
   });
 });
@@ -224,9 +235,9 @@ describe("breakdowns", () => {
     // breakdown, so the panel was a list of browser languages wearing a flag.
     await metrics.breakdowns("wid", window);
 
-    const columns = statements.map(
-      (statement) => /coalesce\("(\w+)"/.exec(statement.text)?.[1]
-    );
+    const columns = statements.map((statement) => {
+      return /coalesce\("(\w+)"/.exec(statement.text)?.[1];
+    });
 
     expect(columns).toContain("country");
     expect(columns).toContain("locale");
@@ -237,9 +248,7 @@ describe("breakdowns", () => {
 
     const { locales } = await metrics.breakdowns("wid", window);
 
-    expect(locales.rows).toEqual([
-      { element: "English (United States)", count: 5, unique: 3 },
-    ]);
+    expect(locales.rows).toEqual([{ element: "English (United States)", count: 5, unique: 3 }]);
   });
 
   it("leaves a language tag with no region unqualified", async () => {
@@ -260,7 +269,11 @@ describe("breakdowns", () => {
 
     // The empty bucket is the one the panels label "Unknown"; it has to survive
     // the mapping rather than become the string "undefined".
-    expect(locales.rows.map((row) => row.element)).toEqual(["zz-ZZ", ""]);
+    expect(
+      locales.rows.map((row) => {
+        return row.element;
+      }),
+    ).toEqual(["zz-ZZ", ""]);
   });
 
   it("passes every other dimension through untouched", async () => {
@@ -271,12 +284,8 @@ describe("breakdowns", () => {
 
     const panels = await metrics.breakdowns("wid", window);
 
-    expect(panels.browsers.rows).toEqual([
-      { element: "Chrome", count: 4, unique: 2 },
-    ]);
-    expect(panels.countries.rows).toEqual([
-      { element: "US", count: 4, unique: 2 },
-    ]);
+    expect(panels.browsers.rows).toEqual([{ element: "Chrome", count: 4, unique: 2 }]);
+    expect(panels.countries.rows).toEqual([{ element: "US", count: 4, unique: 2 }]);
   });
 
   it("groups the channel panel that nothing used to ask for", async () => {
@@ -320,21 +329,12 @@ describe("acquisition scope", () => {
   ] as const;
 
   /** Facts about the view itself, recorded on every one of them. */
-  const TECHNOLOGY = [
-    "pages",
-    "browsers",
-    "os",
-    "devices",
-    "countries",
-    "locales",
-  ] as const;
+  const TECHNOLOGY = ["pages", "browsers", "os", "devices", "countries", "locales"] as const;
 
   it("covers every dimension the dashboard declares", () => {
     // A dimension added to `Breakdowns` and left out of both lists would
     // otherwise be a panel nothing in this file has an opinion about.
-    expect(new Set([...ACQUISITION, ...TECHNOLOGY])).toEqual(
-      new Set(BREAKDOWN_DIMENSIONS)
-    );
+    expect(new Set([...ACQUISITION, ...TECHNOLOGY])).toEqual(new Set(BREAKDOWN_DIMENSIONS));
   });
 
   it("counts arrivals for the acquisition dimensions and views for the rest", async () => {
@@ -355,8 +355,12 @@ describe("acquisition scope", () => {
     // is_new_session is set by ingest on a session's opening pageview and
     // nowhere else — custom events never carry it — so it *is* the arrival.
     const scoped = statements
-      .filter((statement) => statement.text.includes(`"is_new_session" = $`))
-      .map((statement) => /coalesce\("(\w+)"/.exec(statement.text)?.[1]);
+      .filter((statement) => {
+        return statement.text.includes(`"is_new_session" = $`);
+      })
+      .map((statement) => {
+        return /coalesce\("(\w+)"/.exec(statement.text)?.[1];
+      });
 
     expect(new Set(scoped)).toEqual(
       new Set([
@@ -367,7 +371,7 @@ describe("acquisition scope", () => {
         "utm_medium",
         "utm_source",
         "utm_term",
-      ])
+      ]),
     );
     expect(scoped).toHaveLength(ACQUISITION.length);
     expect(statements).toHaveLength(BREAKDOWN_DIMENSIONS.length);
@@ -377,14 +381,18 @@ describe("acquisition scope", () => {
     await metrics.breakdowns("wid", window);
 
     const unscoped = statements
-      .filter((statement) => !statement.text.includes("is_new_session"))
-      .map((statement) => /coalesce\("(\w+)"/.exec(statement.text)?.[1]);
+      .filter((statement) => {
+        return !statement.text.includes("is_new_session");
+      })
+      .map((statement) => {
+        return /coalesce\("(\w+)"/.exec(statement.text)?.[1];
+      });
 
     // Which pages were read, on which browser, from where. Those are facts
     // about the view, they are on every row, and narrowing them to arrivals
     // would throw away the answer rather than correct it.
     expect(new Set(unscoped)).toEqual(
-      new Set(["browser", "country", "device", "locale", "os", "path"])
+      new Set(["browser", "country", "device", "locale", "os", "path"]),
     );
     expect(unscoped).toHaveLength(TECHNOLOGY.length);
   });
@@ -417,13 +425,7 @@ describe("acquisition scope", () => {
  * to take "arrived without a campaign" for "a campaign we could not attribute".
  */
 describe("the empty bucket", () => {
-  const OMITTED = [
-    "utm_source",
-    "utm_medium",
-    "utm_campaign",
-    "utm_term",
-    "utm_content",
-  ];
+  const OMITTED = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"];
 
   const COUNTED = [
     "path",
@@ -437,20 +439,22 @@ describe("the empty bucket", () => {
   ];
 
   /** The column each statement groups on, in the order the panels are asked. */
-  const columnsOf = () =>
-    statements.map(
-      (statement) => /coalesce\("(\w+)"/.exec(statement.text)?.[1] ?? ""
-    );
+  const columnsOf = () => {
+    return statements.map((statement) => {
+      return /coalesce\("(\w+)"/.exec(statement.text)?.[1] ?? "";
+    });
+  };
 
   it("drops it from the campaign dimensions and keeps it everywhere else", async () => {
     await metrics.breakdowns("wid", window);
 
     const filtered = statements
-      .map(
-        (statement) =>
-          /coalesce\("events"\."(\w+)", ''\) <> ''/.exec(statement.text)?.[1]
-      )
-      .filter((column): column is string => column !== undefined);
+      .map((statement) => {
+        return /coalesce\("events"\."(\w+)", ''\) <> ''/.exec(statement.text)?.[1];
+      })
+      .filter((column): column is string => {
+        return column !== undefined;
+      });
 
     expect(new Set(filtered)).toEqual(new Set(OMITTED));
     expect(new Set(columnsOf())).toEqual(new Set([...OMITTED, ...COUNTED]));
@@ -469,15 +473,25 @@ describe("the empty bucket", () => {
     // And it is the bucket's own expression, so the two cannot drift: the
     // column the filter names is the column the panel groups on, every time.
     const pairs = statements
-      .map(({ text }) => ({
-        bucket: /coalesce\("(\w+)", ''\) as "element"/.exec(text)?.[1],
-        filtered: /coalesce\("events"\."(\w+)", ''\) <> ''/.exec(text)?.[1],
-      }))
-      .filter((pair) => pair.filtered !== undefined);
+      .map(({ text }) => {
+        return {
+          bucket: /coalesce\("(\w+)", ''\) as "element"/.exec(text)?.[1],
+          filtered: /coalesce\("events"\."(\w+)", ''\) <> ''/.exec(text)?.[1],
+        };
+      })
+      .filter((pair) => {
+        return pair.filtered !== undefined;
+      });
 
     expect(pairs).toHaveLength(OMITTED.length);
-    expect(pairs.map((pair) => pair.filtered)).toEqual(
-      pairs.map((pair) => pair.bucket)
+    expect(
+      pairs.map((pair) => {
+        return pair.filtered;
+      }),
+    ).toEqual(
+      pairs.map((pair) => {
+        return pair.bucket;
+      }),
     );
   });
 
@@ -506,9 +520,9 @@ describe("the empty bucket", () => {
  */
 describe("metric semantics", () => {
   it("counts unique visitors as distinct ids, not rows carrying a flag", async () => {
-    const { text } = await statementFor(() =>
-      metrics.statistics("wid", window)
-    );
+    const { text } = await statementFor(() => {
+      return metrics.statistics("wid", window);
+    });
 
     expect(text).toContain(`count(DISTINCT "visitor_id")::int`);
     // is_new_visitor means "first hit of this visitor's UTC day". Counting the
@@ -519,14 +533,12 @@ describe("metric semantics", () => {
   });
 
   it("counts bounces in sessions, so the rate divides by a like quantity", async () => {
-    const { text } = await statementFor(() =>
-      metrics.statistics("wid", window)
-    );
+    const { text } = await statementFor(() => {
+      return metrics.statistics("wid", window);
+    });
 
     expect(text).toContain(`count(DISTINCT "session_id")::int`);
-    expect(text).toContain(
-      `count(DISTINCT "session_id") FILTER (WHERE "is_a_bounce")::int`
-    );
+    expect(text).toContain(`count(DISTINCT "session_id") FILTER (WHERE "is_a_bounce")::int`);
     // Numerator and denominator both count sessions, so the ratio cannot exceed
     // one. Counting flagged rows against sessions could and did: a single
     // session that kept a stale flag on three pageviews reported 6 bounces over
@@ -536,12 +548,12 @@ describe("metric semantics", () => {
   });
 
   it("averages visit duration over sessions rather than over pageviews", async () => {
-    const { text } = await statementFor(() =>
-      metrics.statistics("wid", window)
-    );
+    const { text } = await statementFor(() => {
+      return metrics.statistics("wid", window);
+    });
 
     expect(text).toContain(
-      `sum("duration") / nullif(count(DISTINCT "session_id") FILTER (WHERE "duration" IS NOT NULL), 0)`
+      `sum("duration") / nullif(count(DISTINCT "session_id") FILTER (WHERE "duration" IS NOT NULL), 0)`,
     );
     // A five-page visit is one visit. avg() over rows weighted every session by
     // how many pages it had and reported 1800ms where the fixture's sessions
@@ -608,9 +620,9 @@ describe("metric semantics", () => {
   });
 
   it("counts custom events on their own, which is why nothing else counts them", async () => {
-    const { text, params } = await statementFor(() =>
-      metrics.customEvents("wid", window)
-    );
+    const { text, params } = await statementFor(() => {
+      return metrics.customEvents("wid", window);
+    });
 
     expect(params).toContain("event");
     expect(params).not.toContain("pageview");
@@ -624,9 +636,9 @@ describe("metric semantics", () => {
   });
 
   it("bounds every panel so an unbounded tail cannot be serialised into the page", async () => {
-    const { text, params } = await statementFor(() =>
-      metrics.customEvents("wid", window)
-    );
+    const { text, params } = await statementFor(() => {
+      return metrics.customEvents("wid", window);
+    });
 
     expect(text).toContain("limit $");
     // Ordering by count alone leaves the rows at the cut in an order Postgres
@@ -637,9 +649,9 @@ describe("metric semantics", () => {
   });
 
   it("keeps a zero bound instead of dropping the predicate that carries it", async () => {
-    const { text, params } = await statementFor(() =>
-      metrics.statistics("wid", { start: -1_000, end: 0 })
-    );
+    const { text, params } = await statementFor(() => {
+      return metrics.statistics("wid", { start: -1_000, end: 0 });
+    });
 
     // `0` is a real epoch millisecond and a falsy JS number. Testing the raw
     // value for truthiness dropped the bound, so `?from=-1000&to=0` asked for
@@ -651,9 +663,9 @@ describe("metric semantics", () => {
   });
 
   it("bounds every window half-open, so two adjacent windows tile it", async () => {
-    const { text } = await statementFor(() =>
-      metrics.statistics("wid", window)
-    );
+    const { text } = await statementFor(() => {
+      return metrics.statistics("wid", window);
+    });
 
     // The comparison window ends exactly where this one starts. While both
     // ends were inclusive, an event landing on that instant was counted in

@@ -14,8 +14,7 @@
  * below. Named rather than sniffed for the same reason AURORA_IP_HEADER is:
  * a header is only evidence if some hop is known to overwrite it.
  */
-const CONFIGURED_HEADER =
-  process.env.AURORA_COUNTRY_HEADER?.trim().toLowerCase();
+const CONFIGURED_HEADER = process.env.AURORA_COUNTRY_HEADER?.trim().toLowerCase();
 
 /**
  * Each of these is written by one specific edge and stripped by it on the way
@@ -36,10 +35,9 @@ export const COUNTRY_HEADERS = [
   "fastly-geo-country",
 ] as const;
 
-const headers = () =>
-  CONFIGURED_HEADER
-    ? ([CONFIGURED_HEADER] as readonly string[])
-    : COUNTRY_HEADERS;
+const headers = () => {
+  return CONFIGURED_HEADER ? ([CONFIGURED_HEADER] as readonly string[]) : COUNTRY_HEADERS;
+};
 
 /**
  * ISO-shaped values that are not countries. Cloudflare answers XX when it

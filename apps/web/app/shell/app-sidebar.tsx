@@ -11,7 +11,6 @@ import {
 import { Form, Link, useLocation, useParams } from "react-router";
 import { AddWebsiteSheet } from "~/modules/websites/components/add-website-sheet";
 import { Logo } from "~/shared/components/logo";
-import { ThemeToggle } from "~/shell/theme-toggle";
 import { initials } from "~/shared/lib/format";
 import { Avatar, AvatarFallback } from "~/shared/ui/avatar";
 import {
@@ -38,6 +37,7 @@ import {
   SidebarMenuSubItem,
   SidebarRail,
 } from "~/shared/ui/sidebar";
+import { ThemeToggle } from "~/shell/theme-toggle";
 
 export type SidebarUser = {
   firstname: string;
@@ -76,11 +76,7 @@ function NavItem({
 }) {
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton
-        isActive={isActive}
-        tooltip={label}
-        render={<Link to={to} />}
-      >
+      <SidebarMenuButton isActive={isActive} tooltip={label} render={<Link to={to} />}>
         <Icon />
         <span>{label}</span>
       </SidebarMenuButton>
@@ -185,9 +181,7 @@ function UserMenu({ user }: { user: SidebarUser }) {
               <span className="truncate text-sm font-medium">
                 {user.firstname} {user.lastname}
               </span>
-              <span className="truncate text-xs text-muted-foreground">
-                {user.email}
-              </span>
+              <span className="truncate text-xs text-muted-foreground">{user.email}</span>
             </span>
 
             <ChevronsUpDown className="ml-auto shrink-0 text-muted-foreground" />
@@ -209,9 +203,7 @@ function UserMenu({ user }: { user: SidebarUser }) {
             // Closing the menu unmounts the form mid-click, which cancels the
             // submit; the redirect that follows tears the menu down anyway.
             closeOnClick={false}
-            render={
-              <button type="submit" aria-label="Sign out" className="w-full" />
-            }
+            render={<button type="submit" aria-label="Sign out" className="w-full" />}
           >
             <LogOut />
             Sign out
@@ -222,13 +214,7 @@ function UserMenu({ user }: { user: SidebarUser }) {
   );
 }
 
-export function AppSidebar({
-  user,
-  websites,
-}: {
-  user: SidebarUser;
-  websites: SidebarWebsite[];
-}) {
+export function AppSidebar({ user, websites }: { user: SidebarUser; websites: SidebarWebsite[] }) {
   const { pathname } = useLocation();
   const selectedId = useSelectedWebsiteId();
 
@@ -259,9 +245,7 @@ export function AppSidebar({
               </span>
 
               <span className="flex min-w-0 flex-1 flex-col text-left leading-tight">
-                <span className="truncate text-sm font-semibold tracking-tight">
-                  Aurora
-                </span>
+                <span className="truncate text-sm font-semibold tracking-tight">Aurora</span>
                 <span className="truncate text-xs text-muted-foreground">
                   Cookie-free analytics
                 </span>
@@ -275,12 +259,7 @@ export function AppSidebar({
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              <NavItem
-                to="/"
-                label="All websites"
-                icon={LayoutGrid}
-                isActive={pathname === "/"}
-              />
+              <NavItem to="/" label="All websites" icon={LayoutGrid} isActive={pathname === "/"} />
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -303,14 +282,16 @@ export function AppSidebar({
                   No websites yet
                 </p>
               ) : (
-                websites.map((website) => (
-                  <WebsiteItem
-                    key={website.id}
-                    website={website}
-                    isSelected={website.id === selectedId}
-                    pathname={pathname}
-                  />
-                ))
+                websites.map((website) => {
+                  return (
+                    <WebsiteItem
+                      key={website.id}
+                      website={website}
+                      isSelected={website.id === selectedId}
+                      pathname={pathname}
+                    />
+                  );
+                })
               )}
             </SidebarMenu>
           </SidebarGroupContent>

@@ -84,8 +84,9 @@ export type Utm = {
   content?: string | null;
 };
 
-const stripWww = (host: string) =>
-  host.startsWith("www.") ? host.slice(4) : host;
+const stripWww = (host: string) => {
+  return host.startsWith("www.") ? host.slice(4) : host;
+};
 
 /**
  * A hostname is only comparable once it is lowercased, `www.`-less and free of
@@ -93,8 +94,9 @@ const stripWww = (host: string) =>
  * Userinfo needs no stripping — `URL.hostname` never carries it — but that is
  * exactly why the parse goes through `URL` rather than a regex.
  */
-const normalize = (hostname: string) =>
-  stripWww(hostname.toLowerCase().replace(/\.$/, ""));
+const normalize = (hostname: string) => {
+  return stripWww(hostname.toLowerCase().replace(/\.$/, ""));
+};
 
 /**
  * Hostname of an absolute http(s) URL. The scheme check is not ceremony: the
@@ -135,15 +137,16 @@ export function siteHost(value: string | null | undefined): string | null {
     return null;
   }
 
-  return urlHost(
-    /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
-  );
+  return urlHost(/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
 }
 
 const SEARCH = new Set<string>(SEARCH_HOSTS);
 
-const isSocial = (host: string) =>
-  SOCIAL_HOSTS.some((entry) => host === entry || host.endsWith(`.${entry}`));
+const isSocial = (host: string) => {
+  return SOCIAL_HOSTS.some((entry) => {
+    return host === entry || host.endsWith(`.${entry}`);
+  });
+};
 
 const isSearchBrand = (host: string) => {
   const brand = COUNTRY_DOMAIN.exec(host)?.[1];
@@ -151,10 +154,15 @@ const isSearchBrand = (host: string) => {
   return brand !== undefined && SEARCH_BRANDS.has(brand);
 };
 
-const hasUtm = (utm: Utm | null | undefined) =>
-  utm !== null &&
-  utm !== undefined &&
-  Object.values(utm).some((value) => typeof value === "string" && value.trim());
+const hasUtm = (utm: Utm | null | undefined) => {
+  return (
+    utm !== null &&
+    utm !== undefined &&
+    Object.values(utm).some((value) => {
+      return typeof value === "string" && value.trim();
+    })
+  );
+};
 
 /**
  * Any utm parameter outranks the referrer host: a campaign link opened from a

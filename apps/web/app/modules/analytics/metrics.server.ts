@@ -45,14 +45,16 @@ type Window = { start: number; end: number };
  */
 export async function timeseries(
   wid: string,
-  filters: { start: number; end: number; unit: string; tz: string }
+  filters: { start: number; end: number; unit: string; tz: string },
 ): Promise<TimeseriesPoint[]> {
   const rows = await getWebsiteViewsTimeSeries(wid, filters);
 
-  return rows.map((row) => ({
-    timeseries: row.ts.toISOString(),
-    count: row.count,
-  }));
+  return rows.map((row) => {
+    return {
+      timeseries: row.ts.toISOString(),
+      count: row.count,
+    };
+  });
 }
 
 /**
@@ -69,21 +71,16 @@ export async function timeseries(
  * and that travels through untouched, so nothing between the query and the
  * column header gets to decide what the numbers are.
  */
-export async function breakdowns(
-  wid: string,
-  filters: Window
-): Promise<Breakdowns> {
+export async function breakdowns(wid: string, filters: Window): Promise<Breakdowns> {
   const panels = await Promise.all(
     BREAKDOWN_DIMENSIONS.map(async (dimension) => {
       const panel = await getWebsiteBreakdown(wid, dimension, filters);
 
       return [
         dimension,
-        dimension === "locales"
-          ? { ...panel, rows: panel.rows.map(toLocaleName) }
-          : panel,
+        dimension === "locales" ? { ...panel, rows: panel.rows.map(toLocaleName) } : panel,
       ] as const;
-    })
+    }),
   );
 
   return Object.fromEntries(panels) as Breakdowns;
@@ -112,9 +109,7 @@ function toLocaleName(row: BreakdownRow): BreakdownRow {
 
   return {
     ...row,
-    element: locale.location
-      ? `${locale.name} (${locale.location})`
-      : locale.name,
+    element: locale.location ? `${locale.name} (${locale.location})` : locale.name,
   };
 }
 
@@ -122,9 +117,6 @@ export function statistics(wid: string, filters: Window): Promise<Statistics> {
   return getWebsiteStatistics(wid, filters);
 }
 
-export function customEvents(
-  wid: string,
-  filters: Window
-): Promise<CustomEventRow[]> {
+export function customEvents(wid: string, filters: Window): Promise<CustomEventRow[]> {
   return getWebsiteCustomEvents(wid, filters);
 }

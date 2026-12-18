@@ -1,3 +1,5 @@
+import { and, desc, eq, sql } from "drizzle-orm";
+import localeCodes from "locale-codes";
 import { createId } from "~/db/id";
 import { events } from "~/db/schema";
 import {
@@ -8,20 +10,14 @@ import {
   serverError,
 } from "~/modules/ingest/cors.server";
 import { country } from "~/modules/ingest/geo.server";
-import { getWebsite } from "~/modules/websites/queries.server";
 import { collectSchema, readPayload } from "~/modules/ingest/payload.server";
-import { db } from "~/shared/lib/db.server";
-import { isUniqueViolation } from "~/shared/lib/pg-errors.server";
 import { rateLimit } from "~/modules/ingest/ratelimit.server";
 import { acquisition, urlHost } from "~/modules/ingest/referrer.server";
 import { isBot, parseUserAgent, screenClass } from "~/modules/ingest/ua.server";
-import {
-  SESSION_WINDOW_MS,
-  clientKey,
-  visitorId,
-} from "~/modules/ingest/visitor.server";
-import { and, desc, eq, sql } from "drizzle-orm";
-import localeCodes from "locale-codes";
+import { SESSION_WINDOW_MS, clientKey, visitorId } from "~/modules/ingest/visitor.server";
+import { getWebsite } from "~/modules/websites/queries.server";
+import { db } from "~/shared/lib/db.server";
+import { isUniqueViolation } from "~/shared/lib/pg-errors.server";
 import type { Route } from "./+types/collect";
 
 /**
@@ -108,10 +104,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (!limit.allowed) {
     const response = corsJson({ message: "Too many requests" }, 429, origin);
 
-    response.headers.set(
-      "Retry-After",
-      String(Math.ceil(limit.retryAfterMs / 1000))
-    );
+    response.headers.set("Retry-After", String(Math.ceil(limit.retryAfterMs / 1000)));
 
     return response;
   }
@@ -172,8 +165,8 @@ export async function action({ request }: Route.ActionArgs) {
           and(
             eq(events.website_id, website.id),
             eq(events.view_token, payload.vid),
-            eq(events.type, "pageview")
-          )
+            eq(events.type, "pageview"),
+          ),
         );
     } catch (error) {
       return serverError(error, origin);
@@ -207,8 +200,7 @@ export async function action({ request }: Route.ActionArgs) {
    * with no referrer at all is direct too and is a real arrival, and a utm makes
    * the view a campaign whatever host delivered it.
    */
-  const internal =
-    arrival.channel === "direct" && urlHost(payload.referrer) !== null;
+  const internal = arrival.channel === "direct" && urlHost(payload.referrer) !== null;
 
   try {
     await db.transaction(async (tx) => {
@@ -235,7 +227,7 @@ export async function action({ request }: Route.ActionArgs) {
        * it releases at COMMIT.
        */
       await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${website.id}:${visitor}`}, 0))`
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${website.id}:${visitor}`}, 0))`,
       );
 
       /**
@@ -270,15 +262,15 @@ export async function action({ request }: Route.ActionArgs) {
           and(
             eq(events.website_id, website.id),
             eq(events.visitor_id, visitor),
-            eq(events.type, "pageview")
-          )
+            eq(events.type, "pageview"),
+          ),
         )
         .orderBy(desc(events.created_at))
         .limit(1);
 
       const live =
-        previous !== undefined &&
-        now - previous.created_at.getTime() < SESSION_WINDOW_MS;
+        previous !== undefined && now - previous.created_at.getTime() < SESSION_WINDOW_MS;
+
       const session = live ? previous.session_id : createId();
 
       /**
@@ -333,8 +325,8 @@ export async function action({ request }: Route.ActionArgs) {
                   // nowhere else, which is the one row of it holding an answer:
                   // every later view of that session was a self-referral too.
                   eq(events.is_new_session, true),
-                  eq(events.type, "pageview")
-                )
+                  eq(events.type, "pageview"),
+                ),
               )
               .limit(1)
           : [];
@@ -354,8 +346,8 @@ export async function action({ request }: Route.ActionArgs) {
               eq(events.website_id, website.id),
               eq(events.session_id, session),
               eq(events.is_a_bounce, true),
-              eq(events.type, "pageview")
-            )
+              eq(events.type, "pageview"),
+            ),
           );
       }
 

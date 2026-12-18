@@ -1,19 +1,9 @@
 import { cn } from "~/shared/lib/utils";
 
-export function Page({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
+export function Page({ children, className }: { children: React.ReactNode; className?: string }) {
   // min-w-0 keeps wide children (tables, charts) inside their own scroll
   // container instead of widening the page.
-  return (
-    <div className={cn("flex min-w-0 flex-1 flex-col gap-4", className)}>
-      {children}
-    </div>
-  );
+  return <div className={cn("flex min-w-0 flex-1 flex-col gap-4", className)}>{children}</div>;
 }
 
 export function PageHeader({ children }: { children: React.ReactNode }) {

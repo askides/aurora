@@ -38,21 +38,12 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { events } from "~/db/schema";
-import { limiter } from "~/modules/ingest/ratelimit.server";
 import { asc, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { events } from "~/db/schema";
+import { limiter } from "~/modules/ingest/ratelimit.server";
 
 /**
  * `new URL(x, import.meta.url)` is rewritten by Vite into an asset URL, which
@@ -88,12 +79,7 @@ function serverUrl(): string {
     process.loadEnvFile(ENV_FILE);
   }
 
-  return (
-    process.env.AURORA_TEST_DATABASE_URL ??
-    process.env.DATABASE_URL ??
-    inherited ??
-    ""
-  );
+  return process.env.AURORA_TEST_DATABASE_URL ?? process.env.DATABASE_URL ?? inherited ?? "";
 }
 
 const SERVER_URL = serverUrl();
@@ -124,7 +110,11 @@ async function unreachable(url: string): Promise<string | null> {
 
     return (
       failure.message ||
-      failure.errors?.map((entry) => entry.message).join("; ") ||
+      failure.errors
+        ?.map((entry) => {
+          return entry.message;
+        })
+        .join("; ") ||
       String(error)
     );
   } finally {
@@ -138,7 +128,7 @@ if (REASON !== null) {
   console.warn(
     `[collect.e2e] skipped: no Postgres at ${SERVER_URL || "<unset>"} (${REASON}).\n` +
       "  This suite needs a real database. Start one with `docker compose up -d --wait`,\n" +
-      "  or point AURORA_TEST_DATABASE_URL at a server it may create a scratch database on."
+      "  or point AURORA_TEST_DATABASE_URL at a server it may create a scratch database on.",
   );
 }
 
@@ -158,8 +148,7 @@ function scratchUrl(): string {
 const CHROME =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36";
 
-const GOOGLEBOT =
-  "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+const GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
 
 /** The site every journey below reports to, and the page the tracker runs on. */
 const SITE_URL = "https://shop.example";
@@ -190,9 +179,7 @@ let duration: typeof import("../collect.duration");
 let user: { id: string };
 
 type CollectArgs = Parameters<(typeof import("../collect"))["action"]>[0];
-type DurationArgs = Parameters<
-  (typeof import("../collect.duration"))["action"]
->[0];
+type DurationArgs = Parameters<(typeof import("../collect.duration"))["action"]>[0];
 
 /** The window every panel below is asked for; wide enough for the 31-minute
  * backdate the returning-visitor journey needs, tight enough to be a window. */
@@ -202,26 +189,28 @@ const WINDOW = {
 };
 
 /** One macrotask, which is what the tracker coalesces a navigation into. */
-const tick = () =>
-  new Promise<void>((done) => {
+const tick = () => {
+  return new Promise<void>((done) => {
     setTimeout(done, 0);
   });
+};
 
 /** An `aurora()` call, made the way a customer's page makes one. */
 const fire = (name: string, options?: unknown) => {
-  (window as unknown as { aurora: (n: string, o?: unknown) => void }).aurora(
-    name,
-    options
-  );
+  (window as unknown as { aurora: (n: string, o?: unknown) => void }).aurora(name, options);
 };
 
 /** A route's own action, called with the args React Router would give it. */
-const run = <T>(handler: (args: T) => unknown, request: Request) =>
-  handler({ request, params: {}, context: {} } as T) as Promise<Response>;
+const run = <T>(handler: (args: T) => unknown, request: Request) => {
+  return handler({ request, params: {}, context: {} } as T) as Promise<Response>;
+};
 
 /** The pageviews a chart would draw, however the buckets fall. */
-const views = (points: Array<{ count: number }>) =>
-  points.reduce((total, point) => total + point.count, 0);
+const views = (points: Array<{ count: number }>) => {
+  return points.reduce((total, point) => {
+    return total + point.count;
+  }, 0);
+};
 
 e2e("a beacon's whole journey", () => {
   beforeAll(async () => {
@@ -330,16 +319,16 @@ e2e("a beacon's whole journey", () => {
   const record = (target: EventTarget) => {
     const original = target.addEventListener.bind(target) as any;
 
-    vi.spyOn(target as any, "addEventListener").mockImplementation(
-      (...args: any[]) => {
-        listeners.push([target, args[0], args[1], args[2]]);
-        original(...args);
-      }
-    );
+    vi.spyOn(target as any, "addEventListener").mockImplementation((...args: any[]) => {
+      listeners.push([target, args[0], args[1], args[2]]);
+      original(...args);
+    });
   };
 
   /** Moves the url the way a browser does: without announcing it. */
-  const at = (url: string) => REPLACE.call(history, null, "", url);
+  const at = (url: string) => {
+    return REPLACE.call(history, null, "", url);
+  };
 
   /** The visitor closes the tab. Everything the bundle installed comes off. */
   function land() {
@@ -374,11 +363,7 @@ e2e("a beacon's whole journey", () => {
    * tag manager injected — the tracker's documented fallback then finds the
    * `<script aurora-id>` tag by query, as it does on those pages.
    */
-  async function boot(
-    wid: string,
-    url: string,
-    options: { referrer?: string } = {}
-  ) {
+  async function boot(wid: string, url: string, options: { referrer?: string } = {}) {
     land();
 
     beacons = [];
@@ -401,7 +386,9 @@ e2e("a beacon's whole journey", () => {
       configurable: true,
     });
 
-    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    vi.spyOn(performance, "now").mockImplementation(() => {
+      return clock;
+    });
     vi.stubGlobal("navigator", {
       language: "en-US",
       doNotTrack: null,
@@ -462,7 +449,7 @@ e2e("a beacon's whole journey", () => {
             ...(visitor.country ? { "cf-ipcountry": visitor.country } : {}),
           },
           body: JSON.stringify(beacon.body),
-        }
+        },
       );
 
       // Branched rather than picked into one variable: the two actions take
@@ -488,18 +475,29 @@ e2e("a beacon's whole journey", () => {
    * The database, read back as rows and as the figures a dashboard renders.
    */
 
-  const recorded = (wid: string) =>
-    database.db
+  const recorded = (wid: string) => {
+    return database.db
       .select()
       .from(events)
       .where(eq(events.website_id, wid))
       .orderBy(asc(events.created_at));
+  };
 
-  const panels = (wid: string) => metrics.breakdowns(wid, WINDOW);
-  const stats = (wid: string) => metrics.statistics(wid, WINDOW);
-  const goals = (wid: string) => metrics.customEvents(wid, WINDOW);
-  const series = (wid: string) =>
-    metrics.timeseries(wid, { ...WINDOW, unit: "day", tz: "UTC" });
+  const panels = (wid: string) => {
+    return metrics.breakdowns(wid, WINDOW);
+  };
+
+  const stats = (wid: string) => {
+    return metrics.statistics(wid, WINDOW);
+  };
+
+  const goals = (wid: string) => {
+    return metrics.customEvents(wid, WINDOW);
+  };
+
+  const series = (wid: string) => {
+    return metrics.timeseries(wid, { ...WINDOW, unit: "day", tz: "UTC" });
+  };
 
   beforeEach(() => {
     limiter.reset();
@@ -520,11 +518,11 @@ e2e("a beacon's whole journey", () => {
     // The drizzle bookkeeping table lives in its own schema, so this is the
     // whole of what 0000 and 0001 leave behind — including the two tables 0001
     // drops, whose absence is the evidence it ran rather than being skipped.
-    expect(rows.map((row) => row.table_name)).toEqual([
-      "events",
-      "users",
-      "websites",
-    ]);
+    expect(
+      rows.map((row) => {
+        return row.table_name;
+      }),
+    ).toEqual(["events", "users", "websites"]);
   });
 
   it("records a search arrival as one bounced session", async () => {
@@ -551,9 +549,7 @@ e2e("a beacon's whole journey", () => {
       },
     ]);
 
-    expect(
-      await deliver(beacons, { ip: "203.0.113.10", country: "IT" })
-    ).toEqual([204]);
+    expect(await deliver(beacons, { ip: "203.0.113.10", country: "IT" })).toEqual([204]);
 
     const rows = await recorded(wid);
 
@@ -595,15 +591,9 @@ e2e("a beacon's whole journey", () => {
       unit: "sessions",
       rows: [{ element: "google.com", count: 1, unique: 1 }],
     });
-    expect(breakdowns.channels.rows).toEqual([
-      { element: "search", count: 1, unique: 1 },
-    ]);
-    expect(breakdowns.pages.rows).toEqual([
-      { element: "/", count: 1, unique: 1 },
-    ]);
-    expect(breakdowns.countries.rows).toEqual([
-      { element: "IT", count: 1, unique: 1 },
-    ]);
+    expect(breakdowns.channels.rows).toEqual([{ element: "search", count: 1, unique: 1 }]);
+    expect(breakdowns.pages.rows).toEqual([{ element: "/", count: 1, unique: 1 }]);
+    expect(breakdowns.countries.rows).toEqual([{ element: "IT", count: 1, unique: 1 }]);
 
     expect(views(await series(wid))).toBe(1);
   });
@@ -620,13 +610,19 @@ e2e("a beacon's whole journey", () => {
     history.pushState(null, "", "/docs");
     await tick();
 
-    expect(beacons.map((beacon) => beacon.body.path)).toEqual([
-      "/",
-      "/pricing",
-      "/docs",
-    ]);
+    expect(
+      beacons.map((beacon) => {
+        return beacon.body.path;
+      }),
+    ).toEqual(["/", "/pricing", "/docs"]);
     // Three views, three tokens: each is a row a duration beacon can name.
-    expect(new Set(beacons.map((beacon) => beacon.body.vid)).size).toBe(3);
+    expect(
+      new Set(
+        beacons.map((beacon) => {
+          return beacon.body.vid;
+        }),
+      ).size,
+    ).toBe(3);
 
     // The arrival on its own first, because "cleared retroactively" is a claim
     // about a row that was already written and is only true if the flag was
@@ -642,14 +638,32 @@ e2e("a beacon's whole journey", () => {
 
     const rows = await recorded(wid);
 
-    expect(rows.map((row) => row.path)).toEqual(["/", "/pricing", "/docs"]);
+    expect(
+      rows.map((row) => {
+        return row.path;
+      }),
+    ).toEqual(["/", "/pricing", "/docs"]);
     // The row the first beacon wrote, reached back into and cleared.
     expect(rows[0]).toMatchObject({ is_a_bounce: false, is_new_session: true });
-    expect(rows.every((row) => !row.is_a_bounce)).toBe(true);
-    expect(new Set(rows.map((row) => row.session_id)).size).toBe(1);
+    expect(
+      rows.every((row) => {
+        return !row.is_a_bounce;
+      }),
+    ).toBe(true);
+    expect(
+      new Set(
+        rows.map((row) => {
+          return row.session_id;
+        }),
+      ).size,
+    ).toBe(1);
     // Pages 2 and 3 open nothing: the acquisition panels count arrivals, and
     // this visit arrived once.
-    expect(rows.filter((row) => row.is_new_session)).toHaveLength(1);
+    expect(
+      rows.filter((row) => {
+        return row.is_new_session;
+      }),
+    ).toHaveLength(1);
 
     expect(await stats(wid)).toEqual({
       visits: 3,
@@ -685,7 +699,9 @@ e2e("a beacon's whole journey", () => {
     // The leaving page's time is flushed against the leaving page's token,
     // before the next view mints its own.
     expect(
-      beacons.map((beacon) => [beacon.url === DURATION, beacon.body.duration])
+      beacons.map((beacon) => {
+        return [beacon.url === DURATION, beacon.body.duration];
+      }),
     ).toEqual([
       [false, undefined],
       [true, 7_000],
@@ -693,17 +709,25 @@ e2e("a beacon's whole journey", () => {
       [true, 3_000],
     ]);
 
-    expect(await deliver(beacons, { ip: "203.0.113.30" })).toEqual([
-      204, 204, 204, 204,
-    ]);
+    expect(await deliver(beacons, { ip: "203.0.113.30" })).toEqual([204, 204, 204, 204]);
 
     const rows = await recorded(wid);
 
-    expect(rows.map((row) => [row.path, row.duration])).toEqual([
+    expect(
+      rows.map((row) => {
+        return [row.path, row.duration];
+      }),
+    ).toEqual([
       ["/guide", 7_000],
       ["/guide/step-2", 3_000],
     ]);
-    expect(new Set(rows.map((row) => row.session_id)).size).toBe(1);
+    expect(
+      new Set(
+        rows.map((row) => {
+          return row.session_id;
+        }),
+      ).size,
+    ).toBe(1);
 
     // 10s on the site, not a 5s average of two pages. One visit is one visit
     // however many pages it spans, and the per-event reading is exactly the
@@ -722,7 +746,7 @@ e2e("a beacon's whole journey", () => {
 
     await boot(
       wid,
-      "/?utm_source=newsletter&utm_medium=email&utm_campaign=spring-sale&utm_term=analytics&utm_content=header"
+      "/?utm_source=newsletter&utm_medium=email&utm_campaign=spring-sale&utm_term=analytics&utm_content=header",
     );
 
     // The query never becomes part of the path — one page, not one row per
@@ -779,18 +803,10 @@ e2e("a beacon's whole journey", () => {
       unit: "sessions",
       rows: [{ element: "newsletter", count: 1, unique: 1 }],
     });
-    expect(breakdowns.utmMediums.rows).toEqual([
-      { element: "email", count: 1, unique: 1 },
-    ]);
-    expect(breakdowns.utmCampaigns.rows).toEqual([
-      { element: "spring-sale", count: 1, unique: 1 },
-    ]);
-    expect(breakdowns.utmTerms.rows).toEqual([
-      { element: "analytics", count: 1, unique: 1 },
-    ]);
-    expect(breakdowns.utmContents.rows).toEqual([
-      { element: "header", count: 1, unique: 1 },
-    ]);
+    expect(breakdowns.utmMediums.rows).toEqual([{ element: "email", count: 1, unique: 1 }]);
+    expect(breakdowns.utmCampaigns.rows).toEqual([{ element: "spring-sale", count: 1, unique: 1 }]);
+    expect(breakdowns.utmTerms.rows).toEqual([{ element: "analytics", count: 1, unique: 1 }]);
+    expect(breakdowns.utmContents.rows).toEqual([{ element: "header", count: 1, unique: 1 }]);
 
     expect(await stats(wid)).toMatchObject({
       visits: 2,
@@ -811,15 +827,17 @@ e2e("a beacon's whole journey", () => {
     fire("purchase", { revenue: { amount: 10.5, currency: "usd" } });
     fire("signup");
 
-    expect(await deliver(beacons, { ip: "203.0.113.50" })).toEqual([
-      204, 204, 204, 204,
-    ]);
+    expect(await deliver(beacons, { ip: "203.0.113.50" })).toEqual([204, 204, 204, 204]);
 
     const rows = await recorded(wid);
     const [view, ...fired] = rows;
 
     expect(view).toMatchObject({ type: "pageview", is_new_session: true });
-    expect(fired.map((row) => [row.name, row.revenue, row.currency])).toEqual([
+    expect(
+      fired.map((row) => {
+        return [row.name, row.revenue, row.currency];
+      }),
+    ).toEqual([
       ["purchase", 49, "EUR"],
       ["purchase", 10.5, "USD"],
       ["signup", null, null],
@@ -828,14 +846,15 @@ e2e("a beacon's whole journey", () => {
     // own: `session_id` is NOT NULL, so it gets one either way, and all three
     // flags false is what keeps it out of every headline figure.
     expect(
-      fired.every(
-        (row) =>
+      fired.every((row) => {
+        return (
           row.session_id === view.session_id &&
           row.view_token === null &&
           !row.is_new_visitor &&
           !row.is_new_session &&
           !row.is_a_bounce
-      )
+        );
+      }),
     ).toBe(true);
     expect(fired[0].props).toEqual({ plan: "pro", seats: 4, trial: false });
 
@@ -849,9 +868,7 @@ e2e("a beacon's whole journey", () => {
       bounces: 1,
     });
     expect(views(await series(wid))).toBe(1);
-    expect((await panels(wid)).pages.rows).toEqual([
-      { element: "/checkout", count: 1, unique: 1 },
-    ]);
+    expect((await panels(wid)).pages.rows).toEqual([{ element: "/checkout", count: 1, unique: 1 }]);
 
     // Two currencies, never added together: 49.00 EUR + 10.50 USD is not 59.50
     // of anything.
@@ -880,8 +897,18 @@ e2e("a beacon's whole journey", () => {
 
     const rows = await recorded(wid);
 
-    expect(new Set(rows.map((row) => row.visitor_id)).size).toBe(2);
-    expect(rows.every((row) => row.is_new_visitor)).toBe(true);
+    expect(
+      new Set(
+        rows.map((row) => {
+          return row.visitor_id;
+        }),
+      ).size,
+    ).toBe(2);
+    expect(
+      rows.every((row) => {
+        return row.is_new_visitor;
+      }),
+    ).toBe(true);
 
     expect(await stats(wid)).toEqual({
       visits: 2,
@@ -892,9 +919,7 @@ e2e("a beacon's whole journey", () => {
     });
     // The panel counts views and the second column counts readers, so one page
     // read once by each of them is 2 and 2 — not one row per visitor.
-    expect((await panels(wid)).pages.rows).toEqual([
-      { element: "/", count: 2, unique: 2 },
-    ]);
+    expect((await panels(wid)).pages.rows).toEqual([{ element: "/", count: 2, unique: 2 }]);
   });
 
   it("opens a second session for a reader who comes back after the window", async () => {
@@ -921,12 +946,32 @@ e2e("a beacon's whole journey", () => {
     const rows = await recorded(wid);
 
     expect(rows).toHaveLength(2);
-    expect(new Set(rows.map((row) => row.visitor_id)).size).toBe(1);
-    expect(new Set(rows.map((row) => row.session_id)).size).toBe(2);
-    expect(rows.map((row) => row.is_new_session)).toEqual([true, true]);
+    expect(
+      new Set(
+        rows.map((row) => {
+          return row.visitor_id;
+        }),
+      ).size,
+    ).toBe(1);
+    expect(
+      new Set(
+        rows.map((row) => {
+          return row.session_id;
+        }),
+      ).size,
+    ).toBe(2);
+    expect(
+      rows.map((row) => {
+        return row.is_new_session;
+      }),
+    ).toEqual([true, true]);
     // A returning reader is not a new visitor: the flag is about the first
     // pageview this pseudonym ever sent, and today it already had one.
-    expect(rows.map((row) => row.is_new_visitor)).toEqual([true, false]);
+    expect(
+      rows.map((row) => {
+        return row.is_new_visitor;
+      }),
+    ).toEqual([true, false]);
 
     expect(await stats(wid)).toEqual({
       visits: 2,
@@ -945,9 +990,7 @@ e2e("a beacon's whole journey", () => {
 
     // The same beacon a browser would have sent, delivered by something that
     // is not a reader. 204 rather than a refusal: a crawler is told nothing.
-    expect(
-      await deliver(beacons, { ip: "66.249.66.1", ua: GOOGLEBOT })
-    ).toEqual([204]);
+    expect(await deliver(beacons, { ip: "66.249.66.1", ua: GOOGLEBOT })).toEqual([204]);
 
     expect(await recorded(wid)).toEqual([]);
     expect(await stats(wid)).toEqual({

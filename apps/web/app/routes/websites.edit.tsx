@@ -1,7 +1,11 @@
+import { ChartLineIcon } from "lucide-react";
 import { useEffect } from "react";
 import { Form, Link, redirect, useNavigation } from "react-router";
-import { ChartLineIcon } from "lucide-react";
 import { toast } from "sonner";
+import { requireUser } from "~/modules/auth/session.server";
+import { requireWebsiteOwner } from "~/modules/auth/website-access.server";
+import { WebsiteForm, websiteSchema } from "~/modules/websites/components/website-form";
+import { deleteWebsite, updateWebsite } from "~/modules/websites/queries.server";
 import {
   Page,
   PageActions,
@@ -10,10 +14,6 @@ import {
   PageHeading,
   PageTitle,
 } from "~/shared/components/page-header";
-import {
-  WebsiteForm,
-  websiteSchema,
-} from "~/modules/websites/components/website-form";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,23 +26,13 @@ import {
   AlertDialogTrigger,
 } from "~/shared/ui/alert-dialog";
 import { Button } from "~/shared/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "~/shared/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/shared/ui/card";
 import { Spinner } from "~/shared/ui/spinner";
-import {
-  deleteWebsite,
-  updateWebsite,
-} from "~/modules/websites/queries.server";
-import { requireUser } from "~/modules/auth/session.server";
-import { requireWebsiteOwner } from "~/modules/auth/website-access.server";
 import type { Route } from "./+types/websites.edit";
 
-export const meta = () => [{ title: "Website settings — Aurora" }];
+export const meta = () => {
+  return [{ title: "Website settings — Aurora" }];
+};
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await requireUser(request);
@@ -59,6 +49,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
 export async function action({ request, params }: Route.ActionArgs) {
   const user = await requireUser(request);
+
   await requireWebsiteOwner(user.id, params.id);
 
   const formData = await request.formData();
@@ -86,10 +77,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   return { ok: true };
 }
 
-export default function EditWebsite({
-  loaderData,
-  actionData,
-}: Route.ComponentProps) {
+export default function EditWebsite({ loaderData, actionData }: Route.ComponentProps) {
   const { website, shareLink, snippet } = loaderData;
   const navigation = useNavigation();
   const isDeleting = navigation.formData?.get("intent") === "delete";
@@ -108,10 +96,7 @@ export default function EditWebsite({
           <PageDescription>{website.url}</PageDescription>
         </PageHeading>
         <PageActions>
-          <Button
-            variant="outline"
-            render={<Link to={`/websites/${website.id}/analytics`} />}
-          >
+          <Button variant="outline" render={<Link to={`/websites/${website.id}/analytics`} />}>
             <ChartLineIcon />
             View analytics
           </Button>
@@ -120,9 +105,7 @@ export default function EditWebsite({
 
       <WebsiteForm
         values={website}
-        error={
-          actionData && "error" in actionData ? actionData.error : undefined
-        }
+        error={actionData && "error" in actionData ? actionData.error : undefined}
         shareLink={shareLink}
         snippet={snippet}
       />
@@ -132,8 +115,7 @@ export default function EditWebsite({
         <CardHeader>
           <CardTitle>Danger zone</CardTitle>
           <CardDescription>
-            Deleting {website.name} removes every pageview recorded for it. This
-            cannot be undone.
+            Deleting {website.name} removes every pageview recorded for it. This cannot be undone.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex justify-end">
@@ -145,19 +127,14 @@ export default function EditWebsite({
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete website</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {website.name} and every pageview recorded for it will be
-                  deleted permanently.
+                  {website.name} and every pageview recorded for it will be deleted permanently.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <Form method="post">
                   <input type="hidden" name="intent" value="delete" />
-                  <AlertDialogAction
-                    type="submit"
-                    variant="destructive"
-                    disabled={isDeleting}
-                  >
+                  <AlertDialogAction type="submit" variant="destructive" disabled={isDeleting}>
                     {isDeleting && <Spinner />}
                     Delete
                   </AlertDialogAction>

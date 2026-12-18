@@ -24,21 +24,22 @@ let listeners: Array<[EventTarget, string, any, any]>;
 const record = (target: EventTarget) => {
   const original = target.addEventListener.bind(target) as any;
 
-  vi.spyOn(target as any, "addEventListener").mockImplementation(
-    (...args: any[]) => {
-      listeners.push([target, args[0], args[1], args[2]]);
-      original(...args);
-    }
-  );
+  vi.spyOn(target as any, "addEventListener").mockImplementation((...args: any[]) => {
+    listeners.push([target, args[0], args[1], args[2]]);
+    original(...args);
+  });
 };
 
-const tick = () =>
-  new Promise<void>((resolve) => {
+const tick = () => {
+  return new Promise<void>((resolve) => {
     setTimeout(resolve, 0);
   });
+};
 
 /** Moves the url without going through the patch the tracker installed. */
-const at = (url: string) => REPLACE.call(history, null, "", url);
+const at = (url: string) => {
+  return REPLACE.call(history, null, "", url);
+};
 
 const visibility = (state: "visible" | "hidden") => {
   Object.defineProperty(document, "visibilityState", {
@@ -116,7 +117,7 @@ const HIGH_ENTROPY = {
 
 const hinting = (
   getHighEntropyValues: (hints: string[]) => unknown,
-  values: Record<string, unknown> = HIGH_ENTROPY
+  values: Record<string, unknown> = HIGH_ENTROPY,
 ) => {
   vi.stubGlobal("navigator", {
     ...navigator,
@@ -130,7 +131,9 @@ const hinting = (
 };
 
 const answering = (values: Record<string, unknown> = HIGH_ENTROPY) => {
-  hinting(() => Promise.resolve(values), values);
+  hinting(() => {
+    return Promise.resolve(values);
+  }, values);
 };
 
 /** jsdom has no referrer and no way to arrive at a page carrying one. */
@@ -141,9 +144,7 @@ const referrer = (value: string) => {
   });
 };
 
-const load = async (
-  attributes: { id?: string | null; src?: string | null } = {}
-) => {
+const load = async (attributes: { id?: string | null; src?: string | null } = {}) => {
   const { id = "wid_test", src = SRC } = attributes;
   const script = document.createElement("script");
 
@@ -162,12 +163,24 @@ const load = async (
   return script;
 };
 
-const pageviews = () => beacons.filter((beacon) => beacon.url === COLLECT);
-const durations = () => beacons.filter((beacon) => beacon.url === DURATION);
+const pageviews = () => {
+  return beacons.filter((beacon) => {
+    return beacon.url === COLLECT;
+  });
+};
+
+const durations = () => {
+  return beacons.filter((beacon) => {
+    return beacon.url === DURATION;
+  });
+};
 
 /** A pageview beacon that repairs a row rather than opening one. */
-const corrections = () =>
-  pageviews().filter((beacon) => beacon.body.corrects === true);
+const corrections = () => {
+  return pageviews().filter((beacon) => {
+    return beacon.body.corrects === true;
+  });
+};
 
 /**
  * The rows the events table would be holding, replayed the way /collect writes
@@ -210,17 +223,21 @@ beforeEach(() => {
     doNotTrack: null,
     sendBeacon: (url: string, body: string) => {
       beacons.push({ url, body: JSON.parse(body) });
+
       return true;
     },
   });
 
   vi.stubGlobal("fetch", (...args: unknown[]) => {
     fetched.push(args);
+
     return Promise.resolve();
   });
 
   vi.stubGlobal("screen", { width: 1920 });
-  vi.spyOn(performance, "now").mockImplementation(() => clock);
+  vi.spyOn(performance, "now").mockImplementation(() => {
+    return clock;
+  });
 
   record(window);
   record(document);
@@ -481,7 +498,9 @@ describe("prerendering", () => {
 
     expect(pageviews()).toHaveLength(2);
     expect(
-      pageviews().filter((beacon) => beacon.body.name === "signup")
+      pageviews().filter((beacon) => {
+        return beacon.body.name === "signup";
+      }),
     ).toHaveLength(1);
   });
 });
@@ -546,11 +565,11 @@ describe("navigation", () => {
     window.dispatchEvent(new PopStateEvent("popstate"));
     await tick();
 
-    expect(pageviews().map((beacon) => beacon.body.path)).toEqual([
-      "/",
-      "/b",
-      "/",
-    ]);
+    expect(
+      pageviews().map((beacon) => {
+        return beacon.body.path;
+      }),
+    ).toEqual(["/", "/b", "/"]);
   });
 
   it("does not count a hash change as a new page", async () => {
@@ -661,11 +680,11 @@ describe("hash routing", () => {
     hashed();
     await tick();
 
-    expect(pageviews().map((beacon) => beacon.body.path)).toEqual([
-      "/",
-      "/#/a",
-      "/",
-    ]);
+    expect(
+      pageviews().map((beacon) => {
+        return beacon.body.path;
+      }),
+    ).toEqual(["/", "/#/a", "/"]);
   });
 
   it("leaves the route's own query alone", async () => {
@@ -699,7 +718,11 @@ describe("hash routing", () => {
     visibility("hidden");
     document.dispatchEvent(new Event("visibilitychange"));
 
-    expect(durations().map((beacon) => beacon.body)).toEqual([
+    expect(
+      durations().map((beacon) => {
+        return beacon.body;
+      }),
+    ).toEqual([
       { wid: "wid_test", vid: first, duration: 12_000 },
       { wid: "wid_test", vid: pageviews()[1]?.body.vid, duration: 8_000 },
     ]);
@@ -761,7 +784,11 @@ describe("duration", () => {
     visibility("hidden");
     document.dispatchEvent(new Event("visibilitychange"));
 
-    expect(durations().map((beacon) => beacon.body)).toEqual([
+    expect(
+      durations().map((beacon) => {
+        return beacon.body;
+      }),
+    ).toEqual([
       { wid: "wid_test", vid: first, duration: 60_000 },
       { wid: "wid_test", vid: second, duration: 30_000 },
     ]);
@@ -774,11 +801,11 @@ describe("duration", () => {
     history.pushState(null, "", "/b");
     await tick();
 
-    expect(beacons.map((beacon) => beacon.url)).toEqual([
-      COLLECT,
-      DURATION,
-      COLLECT,
-    ]);
+    expect(
+      beacons.map((beacon) => {
+        return beacon.url;
+      }),
+    ).toEqual([COLLECT, DURATION, COLLECT]);
   });
 
   it("does not count time spent in a background tab", async () => {
@@ -796,9 +823,11 @@ describe("duration", () => {
     visibility("hidden");
     document.dispatchEvent(new Event("visibilitychange"));
 
-    expect(durations().map((beacon) => beacon.body.duration)).toEqual([
-      10_000, 15_000,
-    ]);
+    expect(
+      durations().map((beacon) => {
+        return beacon.body.duration;
+      }),
+    ).toEqual([10_000, 15_000]);
   });
 
   it("flushes on pagehide as well, and spends one beacon doing it", async () => {
@@ -831,9 +860,7 @@ describe("duration", () => {
 
     clock = 5_000;
     window.dispatchEvent(new PageTransitionEvent("pagehide"));
-    window.dispatchEvent(
-      new PageTransitionEvent("pageshow", { persisted: true })
-    );
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
 
     expect(pageviews()).toHaveLength(2);
 
@@ -890,11 +917,11 @@ describe("window.aurora", () => {
 
     await load();
 
-    expect(pageviews().map((beacon) => beacon.body.name)).toEqual([
-      undefined,
-      "signup",
-      "viewed_pricing",
-    ]);
+    expect(
+      pageviews().map((beacon) => {
+        return beacon.body.name;
+      }),
+    ).toEqual([undefined, "signup", "viewed_pricing"]);
     expect(window.aurora?.q).toBeUndefined();
   });
 
@@ -958,9 +985,9 @@ describe("host page safety", () => {
     await load();
 
     // A cross-origin url is a SecurityError the caller has to see.
-    expect(() =>
-      history.pushState(null, "", "https://elsewhere.test/")
-    ).toThrow(/cannot update history/);
+    expect(() => {
+      return history.pushState(null, "", "https://elsewhere.test/");
+    }).toThrow(/cannot update history/);
   });
 
   it("does not run twice when the page carries the bundle twice", async () => {
@@ -975,7 +1002,11 @@ describe("host page safety", () => {
     history.pushState(null, "", "/b");
     await tick();
 
-    expect(pageviews().map((beacon) => beacon.body.path)).toEqual(["/", "/b"]);
+    expect(
+      pageviews().map((beacon) => {
+        return beacon.body.path;
+      }),
+    ).toEqual(["/", "/b"]);
   });
 
   it("surfaces nothing when every transport is broken", async () => {
@@ -991,11 +1022,15 @@ describe("host page safety", () => {
 
     await expect(load()).resolves.toBeDefined();
 
-    expect(() => history.pushState(null, "", "/b")).not.toThrow();
-    expect(() => window.aurora?.("signup")).not.toThrow();
-    expect(() =>
-      window.dispatchEvent(new PageTransitionEvent("pagehide"))
-    ).not.toThrow();
+    expect(() => {
+      return history.pushState(null, "", "/b");
+    }).not.toThrow();
+    expect(() => {
+      return window.aurora?.("signup");
+    }).not.toThrow();
+    expect(() => {
+      return window.dispatchEvent(new PageTransitionEvent("pagehide"));
+    }).not.toThrow();
 
     await tick();
   });
@@ -1042,7 +1077,11 @@ describe("background tabs", () => {
     document.dispatchEvent(new Event("visibilitychange"));
 
     // Ten seconds on screen, not the seventy the document has been alive.
-    expect(durations().map((beacon) => beacon.body.duration)).toEqual([10_000]);
+    expect(
+      durations().map((beacon) => {
+        return beacon.body.duration;
+      }),
+    ).toEqual([10_000]);
   });
 
   it("sends nothing at all for a background tab that is never opened", async () => {
@@ -1168,9 +1207,7 @@ describe("background tabs", () => {
     // Restored underneath the visitor — a back navigation in another window
     // brought this document back while its tab was still in the background.
     at("/restored");
-    window.dispatchEvent(
-      new PageTransitionEvent("pageshow", { persisted: true })
-    );
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
 
     expect(rows()).toEqual(["/"]);
 
@@ -1186,9 +1223,11 @@ describe("background tabs", () => {
 
     // 5s on the first view and 5s on the restored one: none of the fifteen
     // seconds the document spent in the background is billed to either.
-    expect(durations().map((beacon) => beacon.body.duration)).toEqual([
-      5_000, 5_000,
-    ]);
+    expect(
+      durations().map((beacon) => {
+        return beacon.body.duration;
+      }),
+    ).toEqual([5_000, 5_000]);
   });
 
   /**
@@ -1216,15 +1255,21 @@ describe("background tabs", () => {
     document.dispatchEvent(new Event("visibilitychange"));
 
     // One view, for the route the tab actually settled on.
-    expect(pageviews().map((beacon) => beacon.body.path)).toEqual(["/", "/c"]);
+    expect(
+      pageviews().map((beacon) => {
+        return beacon.body.path;
+      }),
+    ).toEqual(["/", "/c"]);
 
     clock = 610_000;
     visibility("hidden");
     document.dispatchEvent(new Event("visibilitychange"));
 
-    expect(durations().map((beacon) => beacon.body.duration)).toEqual([
-      10_000, 10_000,
-    ]);
+    expect(
+      durations().map((beacon) => {
+        return beacon.body.duration;
+      }),
+    ).toEqual([10_000, 10_000]);
   });
 
   it("books no duration for a view that was never on screen", async () => {
@@ -1244,7 +1289,11 @@ describe("background tabs", () => {
     window.dispatchEvent(new PageTransitionEvent("pagehide"));
 
     expect(pageviews()).toHaveLength(1);
-    expect(durations().map((beacon) => beacon.body.duration)).toEqual([10_000]);
+    expect(
+      durations().map((beacon) => {
+        return beacon.body.duration;
+      }),
+    ).toEqual([10_000]);
   });
 
   /**
@@ -1279,9 +1328,11 @@ describe("background tabs", () => {
     // correction with nothing to move — two rows, the second under `direct`.
     expect(rows()).toEqual(["/login"]);
     expect(corrections()).toHaveLength(1);
-    expect(pageviews().filter((beacon) => !beacon.body.corrects)).toHaveLength(
-      1
-    );
+    expect(
+      pageviews().filter((beacon) => {
+        return !beacon.body.corrects;
+      }),
+    ).toHaveLength(1);
   });
 
   it("sends no event for a view it is still holding back", async () => {
@@ -1293,9 +1344,7 @@ describe("background tabs", () => {
 
     // A bfcache restore into a background tab: the view is reset and held, so
     // there is no path to name and `path` is `min(1)` server-side.
-    window.dispatchEvent(
-      new PageTransitionEvent("pageshow", { persisted: true })
-    );
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
 
     const before = beacons.length;
 
@@ -1353,14 +1402,18 @@ describe("mount redirects", () => {
     // One row is one visit: nothing here clears a bounce server-side, because
     // nothing here is a second pageview.
     expect(rows()).toHaveLength(1);
-    expect(pageviews().filter((beacon) => !beacon.body.corrects)).toHaveLength(
-      1
-    );
+    expect(
+      pageviews().filter((beacon) => {
+        return !beacon.body.corrects;
+      }),
+    ).toHaveLength(1);
     // And the visitor's time is still the view's own, undivided: the redirect
     // neither flushed the clock nor started a second one.
-    expect(durations().map((beacon) => beacon.body)).toEqual([
-      { wid: "wid_test", vid: pageviews()[0]?.body.vid, duration: 40_000 },
-    ]);
+    expect(
+      durations().map((beacon) => {
+        return beacon.body;
+      }),
+    ).toEqual([{ wid: "wid_test", vid: pageviews()[0]?.body.vid, duration: 40_000 }]);
   });
 
   it("keeps a locale prefix rewrite one page rather than two", async () => {
@@ -1652,11 +1705,9 @@ describe("mount redirects", () => {
   it("listens for those gestures passively, so it can never jank one", async () => {
     await load();
 
-    const gestures = listeners.filter(
-      ([target, type]) =>
-        target === window &&
-        ["pointerdown", "keydown", "touchstart"].includes(type)
-    );
+    const gestures = listeners.filter(([target, type]) => {
+      return target === window && ["pointerdown", "keydown", "touchstart"].includes(type);
+    });
 
     expect(gestures).toHaveLength(3);
 
@@ -1705,9 +1756,11 @@ describe("mount redirects", () => {
     // row already names. Holding the repair back is what would have made this
     // a second view.
     expect(rows()).toEqual(["/login"]);
-    expect(pageviews().filter((beacon) => !beacon.body.corrects)).toHaveLength(
-      1
-    );
+    expect(
+      pageviews().filter((beacon) => {
+        return !beacon.body.corrects;
+      }),
+    ).toHaveLength(1);
   });
 
   it("holds a redirect in a hidden tab back rather than correcting it", async () => {
@@ -1733,9 +1786,7 @@ describe("mount redirects", () => {
 
 describe("acquisition", () => {
   it("sends the referrer's origin and not the path or query on it", async () => {
-    referrer(
-      "https://mail.example.com/inbox?email=jane.doe%40acme.com&token=sk_live_9f3a2b"
-    );
+    referrer("https://mail.example.com/inbox?email=jane.doe%40acme.com&token=sk_live_9f3a2b");
 
     await load();
 
@@ -1911,12 +1962,11 @@ describe("client hints", () => {
   it("sends the first view without waiting for the promise", async () => {
     let answer: ((values: unknown) => void) | undefined;
 
-    hinting(
-      () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        })
-    );
+    hinting(() => {
+      return new Promise((resolve) => {
+        answer = resolve;
+      });
+    });
 
     await load();
     await tick();
@@ -2042,7 +2092,9 @@ describe("client hints", () => {
     process.on("unhandledRejection", unhandled);
 
     try {
-      hinting(() => Promise.reject(new Error("NotAllowedError")));
+      hinting(() => {
+        return Promise.reject(new Error("NotAllowedError"));
+      });
 
       await load();
       await tick();
@@ -2090,7 +2142,9 @@ describe("hostile pages", () => {
 
     expect(beacons).toHaveLength(0);
     expect(typeof window.aurora).toBe("function");
-    expect(() => window.aurora?.("signup")).not.toThrow();
+    expect(() => {
+      return window.aurora?.("signup");
+    }).not.toThrow();
   });
 
   it("resolves the endpoints against the base the browser used", async () => {
@@ -2147,7 +2201,11 @@ describe("hostile pages", () => {
 
     // One navigation lost, not every navigation after it: the coalescing latch
     // used to be set before the timer and cleared only inside it.
-    expect(pageviews().map((beacon) => beacon.body.path)).toEqual(["/", "/b"]);
+    expect(
+      pageviews().map((beacon) => {
+        return beacon.body.path;
+      }),
+    ).toEqual(["/", "/b"]);
   });
 
   it("still boots when window.aurora cannot be assigned", async () => {
@@ -2172,10 +2230,11 @@ describe("hostile pages", () => {
 
     await load();
 
-    expect(pageviews().map((beacon) => beacon.body.name)).toEqual([
-      undefined,
-      "signup",
-    ]);
+    expect(
+      pageviews().map((beacon) => {
+        return beacon.body.name;
+      }),
+    ).toEqual([undefined, "signup"]);
   });
 
   it("sends the pageview even when the clock and the screen are gone", async () => {
@@ -2187,7 +2246,9 @@ describe("hostile pages", () => {
 
     await load();
 
-    now.mockImplementation(() => clock);
+    now.mockImplementation(() => {
+      return clock;
+    });
 
     expect(pageviews()).toHaveLength(1);
     expect(pageviews()[0]?.body.path).toBe("/");
@@ -2209,7 +2270,9 @@ describe("hostile pages", () => {
 
     window.dispatchEvent(new PageTransitionEvent("pagehide"));
 
-    now.mockImplementation(() => clock);
+    now.mockImplementation(() => {
+      return clock;
+    });
 
     expect(durations()).toHaveLength(1);
     expect(durations()[0]?.body.duration).toBeGreaterThan(0);

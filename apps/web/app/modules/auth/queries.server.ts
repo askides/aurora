@@ -1,5 +1,5 @@
-import { users, type User } from "~/db/schema";
 import { eq } from "drizzle-orm";
+import { users, type User } from "~/db/schema";
 import { db } from "~/shared/lib/db.server";
 import { hash } from "./hash.server";
 
@@ -14,21 +14,13 @@ export function getUsers() {
  * happen — which is what `/signup`'s duplicate check turns on.
  */
 export async function getUser(uid: string): Promise<User | null> {
-  const [user] = await db
-    .select()
-    .from(users)
-    .where(eq(users.id, uid))
-    .limit(1);
+  const [user] = await db.select().from(users).where(eq(users.id, uid)).limit(1);
 
   return user ?? null;
 }
 
 export async function getUserByEmail(email: string): Promise<User | null> {
-  const [user] = await db
-    .select()
-    .from(users)
-    .where(eq(users.email, email))
-    .limit(1);
+  const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
 
   return user ?? null;
 }
@@ -54,7 +46,7 @@ export async function updateUser(
     lastname: string;
     email: string;
     password: string;
-  }>
+  }>,
 ) {
   const { password, ...rest } = data;
 

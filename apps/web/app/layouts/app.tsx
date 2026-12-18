@@ -1,7 +1,7 @@
 import { Outlet } from "react-router";
-import { AppShell } from "~/shell/app-shell";
-import { getUserWebsites } from "~/modules/websites/queries.server";
 import { requireUser } from "~/modules/auth/session.server";
+import { getUserWebsites } from "~/modules/websites/queries.server";
+import { AppShell } from "~/shell/app-shell";
 import type { Route } from "./+types/app";
 
 /**

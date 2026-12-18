@@ -1,12 +1,5 @@
-import {
-  boundProps,
-  boundRevenue,
-  byteLength,
-  clamp,
-  normalizePath,
-  readUtm,
-} from "../payload";
 import { describe, expect, it } from "vitest";
+import { boundProps, boundRevenue, byteLength, clamp, normalizePath, readUtm } from "../payload";
 
 describe("byteLength", () => {
   it("counts utf-8 bytes and not utf-16 code units", () => {
@@ -61,9 +54,9 @@ describe("normalizePath", () => {
    * unbounded text rendered in a dashboard panel.
    */
   it("drops a fragment carrying a secret", () => {
-    expect(
-      normalizePath("/callback", "#access_token=ya29.a0Ae&token_type=Bearer")
-    ).toBe("/callback");
+    expect(normalizePath("/callback", "#access_token=ya29.a0Ae&token_type=Bearer")).toBe(
+      "/callback",
+    );
     expect(normalizePath("/auth", "#id_token=eyJhbGciOi")).toBe("/auth");
   });
 
@@ -78,12 +71,8 @@ describe("normalizePath", () => {
    * resolve it by appending to the fragment that is already there.
    */
   it("ends the route before a token appended to it", () => {
-    expect(normalizePath("/", "#/callback&access_token=ya29.a0AeXRPp")).toBe(
-      "/#/callback"
-    );
-    expect(normalizePath("/", "#/callback#access_token=ya29.a0AeXRPp")).toBe(
-      "/#/callback"
-    );
+    expect(normalizePath("/", "#/callback&access_token=ya29.a0AeXRPp")).toBe("/#/callback");
+    expect(normalizePath("/", "#/callback#access_token=ya29.a0AeXRPp")).toBe("/#/callback");
     expect(normalizePath("/", "#/callback?code=4%2F0AX")).toBe("/#/callback");
   });
 
@@ -102,7 +91,7 @@ describe("normalizePath", () => {
 
   it("stays inside the byte bound once the route is added", () => {
     expect(
-      byteLength(normalizePath(`/${"a".repeat(900)}`, `#/${"é".repeat(400)}`))
+      byteLength(normalizePath(`/${"a".repeat(900)}`, `#/${"é".repeat(400)}`)),
     ).toBeLessThanOrEqual(1024);
   });
 
@@ -123,9 +112,7 @@ describe("normalizePath", () => {
   });
 
   it("stays inside the 1024-byte bound", () => {
-    expect(
-      byteLength(normalizePath(`/${"é".repeat(2000)}`))
-    ).toBeLessThanOrEqual(1024);
+    expect(byteLength(normalizePath(`/${"é".repeat(2000)}`))).toBeLessThanOrEqual(1024);
   });
 });
 
@@ -149,17 +136,15 @@ describe("readUtm", () => {
   });
 
   it("reads all five and trims them", () => {
-    expect(
-      readUtm(
-        "?utm_source=a&utm_medium=b&utm_campaign=+c+&utm_term=d&utm_content=e"
-      )
-    ).toEqual({
-      source: "a",
-      medium: "b",
-      campaign: "c",
-      term: "d",
-      content: "e",
-    });
+    expect(readUtm("?utm_source=a&utm_medium=b&utm_campaign=+c+&utm_term=d&utm_content=e")).toEqual(
+      {
+        source: "a",
+        medium: "b",
+        campaign: "c",
+        term: "d",
+        content: "e",
+      },
+    );
   });
 
   it("clamps a value to the 255 bytes the column takes", () => {
@@ -187,7 +172,7 @@ describe("boundProps", () => {
         list: [1, 2],
         broken: Number.NaN,
         missing: undefined,
-      })
+      }),
     ).toEqual({ keep: "yes" });
   });
 
@@ -209,6 +194,7 @@ describe("boundProps", () => {
     const props = boundProps({
       [`k${"e".repeat(200)}`]: "v".repeat(900),
     });
+
     const [key] = Object.keys(props ?? {});
 
     expect(key).toHaveLength(64);
@@ -244,9 +230,7 @@ describe("boundRevenue", () => {
     expect(boundRevenue({ amount: 49 })).toBeUndefined();
     expect(boundRevenue({ amount: 49, currency: "euro" })).toBeUndefined();
     expect(boundRevenue({ amount: "49", currency: "EUR" })).toBeUndefined();
-    expect(
-      boundRevenue({ amount: Number.NaN, currency: "EUR" })
-    ).toBeUndefined();
+    expect(boundRevenue({ amount: Number.NaN, currency: "EUR" })).toBeUndefined();
     expect(boundRevenue({ amount: 1e15, currency: "EUR" })).toBeUndefined();
     expect(boundRevenue(null)).toBeUndefined();
     expect(boundRevenue(42)).toBeUndefined();

@@ -1,21 +1,20 @@
 import { ArrowRightIcon, CircleAlertIcon } from "lucide-react";
 import { Form, Link, redirect, useNavigation } from "react-router";
-import { AuthAside, AuthHeading, AuthLayout } from "~/shell/auth-layout";
+import { z } from "zod";
+import { verify } from "~/modules/auth/hash.server";
+import { getUserByEmail } from "~/modules/auth/queries.server";
+import { createUserSession, getCurrentUser } from "~/modules/auth/session.server";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { Field, FieldGroup, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import { Spinner } from "~/shared/ui/spinner";
-import { verify } from "~/modules/auth/hash.server";
-import { getUserByEmail } from "~/modules/auth/queries.server";
-import {
-  createUserSession,
-  getCurrentUser,
-} from "~/modules/auth/session.server";
-import { z } from "zod";
+import { AuthAside, AuthHeading, AuthLayout } from "~/shell/auth-layout";
 import type { Route } from "./+types/signin";
 
-export const meta = () => [{ title: "Sign in — Aurora" }];
+export const meta = () => {
+  return [{ title: "Sign in — Aurora" }];
+};
 
 export const signInSchema = z.object({
   email: z.email("Enter a valid email address"),
@@ -64,10 +63,7 @@ export async function action({ request }: Route.ActionArgs) {
   return createUserSession(user.id, safeRedirect);
 }
 
-export default function SignIn({
-  loaderData,
-  actionData,
-}: Route.ComponentProps) {
+export default function SignIn({ loaderData, actionData }: Route.ComponentProps) {
   const navigation = useNavigation();
   const isSubmitting = navigation.formAction === "/signin";
 
@@ -81,17 +77,10 @@ export default function SignIn({
       }
     >
       <div className="flex flex-col gap-7">
-        <AuthHeading
-          title="Sign in"
-          description="Welcome back. Your instance, your data."
-        />
+        <AuthHeading title="Sign in" description="Welcome back. Your instance, your data." />
 
         <Form method="post">
-          <input
-            type="hidden"
-            name="redirectTo"
-            value={loaderData.redirectTo}
-          />
+          <input type="hidden" name="redirectTo" value={loaderData.redirectTo} />
 
           <FieldGroup>
             {actionData?.error && (
@@ -126,12 +115,7 @@ export default function SignIn({
               />
             </Field>
 
-            <Button
-              type="submit"
-              size="lg"
-              className="w-full"
-              disabled={isSubmitting}
-            >
+            <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? (
                 <>
                   <Spinner />

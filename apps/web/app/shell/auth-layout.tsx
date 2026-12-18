@@ -1,7 +1,7 @@
 import { CookieIcon, DatabaseIcon, Share2Icon } from "lucide-react";
 import { Logo } from "~/shared/components/logo";
-import { ThemeToggle } from "~/shell/theme-toggle";
 import { cn } from "~/shared/lib/utils";
+import { ThemeToggle } from "~/shell/theme-toggle";
 
 /**
  * The two unauthenticated pages — /signin and /signup — share this frame: a
@@ -51,17 +51,14 @@ export const AUTH_HIGHLIGHTS: Highlight[] = [
  */
 function Aurora() {
   return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute inset-0 overflow-hidden"
-    >
-      <div className="absolute -top-[22%] -left-[18%] h-[62%] w-[88%] rotate-[-14deg] rounded-[50%] bg-[radial-gradient(closest-side,var(--chart-2),transparent)] opacity-70 blur-[90px] animate-aurora" />
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div className="absolute -top-[22%] -left-[18%] h-[62%] w-[88%] rotate-[-14deg] animate-aurora rounded-[50%] bg-[radial-gradient(closest-side,var(--chart-2),transparent)] opacity-70 blur-[90px]" />
 
-      <div className="absolute top-[16%] -right-[24%] h-[56%] w-[84%] rotate-[11deg] rounded-[50%] bg-[radial-gradient(closest-side,var(--chart-3),transparent)] opacity-55 blur-[100px] animate-aurora-slow" />
+      <div className="absolute top-[16%] -right-[24%] h-[56%] w-[84%] rotate-[11deg] animate-aurora-slow rounded-[50%] bg-[radial-gradient(closest-side,var(--chart-3),transparent)] opacity-55 blur-[100px]" />
 
-      <div className="absolute -bottom-[12%] -left-[14%] h-[52%] w-[92%] rotate-[6deg] rounded-[50%] bg-[radial-gradient(closest-side,var(--chart-5),transparent)] opacity-40 blur-[110px] animate-aurora [animation-delay:-9s]" />
+      <div className="absolute -bottom-[12%] -left-[14%] h-[52%] w-[92%] rotate-[6deg] animate-aurora rounded-[50%] bg-[radial-gradient(closest-side,var(--chart-5),transparent)] opacity-40 blur-[110px] [animation-delay:-9s]" />
 
-      <div className="absolute top-[34%] left-[10%] h-[42%] w-[60%] rounded-[50%] bg-[radial-gradient(closest-side,var(--chart-1),transparent)] opacity-60 blur-[80px] animate-aurora-slow [animation-delay:-14s]" />
+      <div className="absolute top-[34%] left-[10%] h-[42%] w-[60%] animate-aurora-slow rounded-[50%] bg-[radial-gradient(closest-side,var(--chart-1),transparent)] opacity-60 blur-[80px] [animation-delay:-14s]" />
 
       {/* Faint measurement grid — texture, and a nod to what the app is for. */}
       <div className="absolute inset-0 bg-[radial-gradient(circle,color-mix(in_oklch,var(--foreground)_14%,transparent)_1px,transparent_1px)] [background-size:24px_24px] opacity-60" />
@@ -101,16 +98,18 @@ export function AuthAside({
         </div>
 
         <ul className="flex flex-col gap-5">
-          {highlights.map(({ icon: Icon, label, detail }) => (
-            <li key={label} className="flex items-start gap-3">
-              <Icon className="mt-0.5 size-5 shrink-0 text-primary" />
+          {highlights.map(({ icon: Icon, label, detail }) => {
+            return (
+              <li key={label} className="flex items-start gap-3">
+                <Icon className="mt-0.5 size-5 shrink-0 text-primary" />
 
-              <div className="space-y-0.5">
-                <p className="text-base font-medium">{label}</p>
-                <p className="text-sm text-muted-foreground">{detail}</p>
-              </div>
-            </li>
-          ))}
+                <div className="space-y-0.5">
+                  <p className="text-base font-medium">{label}</p>
+                  <p className="text-sm text-muted-foreground">{detail}</p>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </div>
 
@@ -146,27 +145,17 @@ export function AuthLayout({
           <ThemeToggle />
         </div>
 
-        <div className={cn("mx-auto w-full max-w-sm", className)}>
-          {children}
-        </div>
+        <div className={cn("mx-auto w-full max-w-sm", className)}>{children}</div>
       </div>
     </main>
   );
 }
 
 /** The heading pair every auth form opens with. */
-export function AuthHeading({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
+export function AuthHeading({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">
-        {title}
-      </h1>
+      <h1 className="font-heading text-2xl font-semibold tracking-tight">{title}</h1>
       <p className="text-sm text-muted-foreground">{description}</p>
     </div>
   );

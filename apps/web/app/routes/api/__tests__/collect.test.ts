@@ -1,3 +1,6 @@
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * @vitest-environment jsdom
  * @vitest-environment-options { "url": "https://example.com/" }
@@ -9,9 +12,6 @@
  * the route tests below run exactly as they did.
  */
 import { limiter, rateLimit } from "~/modules/ingest/ratelimit.server";
-import type { SQL } from "drizzle-orm";
-import { PgDialect } from "drizzle-orm/pg-core";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizePath } from "../../../../../../packages/tracker/src/payload";
 
 /**
@@ -51,65 +51,74 @@ const stub = vi.hoisted(() => {
 
       return Promise.resolve([]);
     },
-    select: () => ({
-      from: () => ({
-        where: (where: unknown) => {
-          const record = { where, orderBy: [] as unknown[], limit: null };
-
-          state.selects.push(record);
-
-          // A request's first select is the sessionization lookup; a second one
-          // is the restart reading the acquisition it carries forward, and the
-          // two are staged apart so a test can tell which row answered.
-          const rows = () =>
-            state.selects.length > 1
-              ? state.opener && [state.opener]
-              : state.previous && [state.previous];
-
-          const limit = (rowCount: number) => {
-            Object.assign(record, { limit: rowCount });
-
-            return Promise.resolve(rows() ?? []);
-          };
-
+    select: () => {
+      return {
+        from: () => {
           return {
-            limit,
-            orderBy: (...orderBy: unknown[]) => {
-              record.orderBy = orderBy;
+            where: (where: unknown) => {
+              const record = { where, orderBy: [] as unknown[], limit: null };
 
-              return { limit };
+              state.selects.push(record);
+
+              // A request's first select is the sessionization lookup; a second one
+              // is the restart reading the acquisition it carries forward, and the
+              // two are staged apart so a test can tell which row answered.
+              const rows = () => {
+                return state.selects.length > 1
+                  ? state.opener && [state.opener]
+                  : state.previous && [state.previous];
+              };
+
+              const limit = (rowCount: number) => {
+                Object.assign(record, { limit: rowCount });
+
+                return Promise.resolve(rows() ?? []);
+              };
+
+              return {
+                limit,
+                orderBy: (...orderBy: unknown[]) => {
+                  record.orderBy = orderBy;
+
+                  return { limit };
+                },
+              };
             },
           };
         },
-      }),
-    }),
-    update: () => ({
-      set: (values: Record<string, unknown>) => ({
-        where: (where: unknown) => {
-          state.updates.push({ values, where });
+      };
+    },
+    update: () => {
+      return {
+        set: (values: Record<string, unknown>) => {
+          return {
+            where: (where: unknown) => {
+              state.updates.push({ values, where });
 
-          return state.insertError
-            ? Promise.reject(state.insertError)
-            : Promise.resolve([]);
+              return state.insertError ? Promise.reject(state.insertError) : Promise.resolve([]);
+            },
+          };
         },
-      }),
-    }),
-    insert: () => ({
-      values: (values: Record<string, unknown>) => {
-        state.inserted.push(values);
+      };
+    },
+    insert: () => {
+      return {
+        values: (values: Record<string, unknown>) => {
+          state.inserted.push(values);
 
-        return state.insertError
-          ? Promise.reject(state.insertError)
-          : Promise.resolve([]);
-      },
-    }),
+          return state.insertError ? Promise.reject(state.insertError) : Promise.resolve([]);
+        },
+      };
+    },
   };
 
   return {
     state,
     db: {
       ...query,
-      transaction: (run: (tx: typeof query) => Promise<unknown>) => run(query),
+      transaction: (run: (tx: typeof query) => Promise<unknown>) => {
+        return run(query);
+      },
     },
     getWebsite: () => {
       state.lookups += 1;
@@ -119,24 +128,28 @@ const stub = vi.hoisted(() => {
   };
 });
 
-vi.mock("~/shared/lib/db.server", () => ({ db: stub.db }));
+vi.mock("~/shared/lib/db.server", () => {
+  return { db: stub.db };
+});
 
-vi.mock("~/modules/websites/queries.server", () => ({
-  getWebsite: stub.getWebsite,
-}));
+vi.mock("~/modules/websites/queries.server", () => {
+  return {
+    getWebsite: stub.getWebsite,
+  };
+});
 
-const { action: collectAction, loader: collectLoader } =
-  await import("../collect");
-const { action: durationAction, loader: durationLoader } =
-  await import("../collect.duration");
-const { collectSchema, durationSchema } =
-  await import("~/modules/ingest/payload.server");
+const { action: collectAction, loader: collectLoader } = await import("../collect");
+const { action: durationAction, loader: durationLoader } = await import("../collect.duration");
+const { collectSchema, durationSchema } = await import("~/modules/ingest/payload.server");
 
 type CollectArgs = Parameters<typeof collectAction>[0];
 type DurationArgs = Parameters<typeof durationAction>[0];
 
 const dialect = new PgDialect({ casing: "snake_case" });
-const compile = (where: unknown) => dialect.sqlToQuery(where as SQL);
+
+const compile = (where: unknown) => {
+  return dialect.sqlToQuery(where as SQL);
+};
 
 const CHROME =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36";
@@ -163,9 +176,9 @@ const request = (
   body: BodyInit,
   headers: Record<string, string> = {},
   method = "POST",
-  path = "/collect"
-) =>
-  new Request(`https://aurora.test${path}`, {
+  path = "/collect",
+) => {
+  return new Request(`https://aurora.test${path}`, {
     method,
     headers: {
       "content-type": "text/plain",
@@ -174,32 +187,37 @@ const request = (
     },
     ...(method === "POST" ? { body } : {}),
   });
+};
 
-const build = (body: unknown, headers: Record<string, string> = {}) =>
-  request(JSON.stringify(body), headers);
+const build = (body: unknown, headers: Record<string, string> = {}) => {
+  return request(JSON.stringify(body), headers);
+};
 
-const run = <T>(handler: (args: T) => unknown, req: Request) =>
-  handler({ request: req, params: {}, context: {} } as T) as Promise<Response>;
+const run = <T>(handler: (args: T) => unknown, req: Request) => {
+  return handler({ request: req, params: {}, context: {} } as T) as Promise<Response>;
+};
 
-const collect = (body: unknown, headers?: Record<string, string>) =>
-  run<CollectArgs>(collectAction, build(body, headers));
+const collect = (body: unknown, headers?: Record<string, string>) => {
+  return run<CollectArgs>(collectAction, build(body, headers));
+};
 
-const duration = (body: unknown, headers?: Record<string, string>) =>
-  run<DurationArgs>(durationAction, build(body, headers));
+const duration = (body: unknown, headers?: Record<string, string>) => {
+  return run<DurationArgs>(durationAction, build(body, headers));
+};
 
-const last = () => stub.state.inserted.at(-1) ?? {};
+const last = () => {
+  return stub.state.inserted.at(-1) ?? {};
+};
 
-const tick = () =>
-  new Promise<void>((resolve) => {
+const tick = () => {
+  return new Promise<void>((resolve) => {
     setTimeout(resolve, 0);
   });
+};
 
 /** An `aurora()` call, made the way a customer's page makes one. */
 const fire = (name: string, options: unknown) => {
-  (window as unknown as { aurora: (n: string, o: unknown) => void }).aurora(
-    name,
-    options
-  );
+  (window as unknown as { aurora: (n: string, o: unknown) => void }).aurora(name, options);
 };
 
 beforeEach(() => {
@@ -218,26 +236,18 @@ beforeEach(() => {
 describe("collectSchema", () => {
   it("accepts what the tracker sends", () => {
     expect(collectSchema.safeParse(pageview).success).toBe(true);
-    expect(
-      collectSchema.safeParse({ ...pageview, corrects: true }).success
-    ).toBe(true);
-    expect(
-      collectSchema.safeParse({ ...pageview, corrects: "yes" }).success
-    ).toBe(false);
+    expect(collectSchema.safeParse({ ...pageview, corrects: true }).success).toBe(true);
+    expect(collectSchema.safeParse({ ...pageview, corrects: "yes" }).success).toBe(false);
   });
 
   it("rejects the old camelCase type outright", () => {
     // The check constraint rejects it too; failing here is the cheaper half.
-    expect(
-      collectSchema.safeParse({ ...pageview, type: "pageView" }).success
-    ).toBe(false);
+    expect(collectSchema.safeParse({ ...pageview, type: "pageView" }).success).toBe(false);
   });
 
   it("requires wid, vid and a path", () => {
     for (const field of ["wid", "vid", "path"]) {
-      expect(
-        collectSchema.safeParse({ ...pageview, [field]: "" }).success
-      ).toBe(false);
+      expect(collectSchema.safeParse({ ...pageview, [field]: "" }).success).toBe(false);
     }
   });
 
@@ -245,9 +255,7 @@ describe("collectSchema", () => {
     const event = { ...pageview, type: "event" };
 
     expect(collectSchema.safeParse(event).success).toBe(false);
-    expect(collectSchema.safeParse({ ...event, name: "signup" }).success).toBe(
-      true
-    );
+    expect(collectSchema.safeParse({ ...event, name: "signup" }).success).toBe(true);
   });
 
   it("strips query and hash and forces a leading slash", () => {
@@ -268,8 +276,9 @@ describe("collectSchema", () => {
    * clears it never existed.
    */
   it("keeps a route-shaped fragment, which is a whole page", () => {
-    const path = (value: string) =>
-      collectSchema.parse({ ...pageview, path: value }).path;
+    const path = (value: string) => {
+      return collectSchema.parse({ ...pageview, path: value }).path;
+    };
 
     expect(path("/#/settings")).toBe("/#/settings");
     expect(path("/app#/orders/42")).toBe("/app#/orders/42");
@@ -284,14 +293,13 @@ describe("collectSchema", () => {
    * secrets. `path` is unbounded text rendered in a dashboard panel.
    */
   it("still strips an anchor, and anything carrying a token", () => {
-    const path = (value: string) =>
-      collectSchema.parse({ ...pageview, path: value }).path;
+    const path = (value: string) => {
+      return collectSchema.parse({ ...pageview, path: value }).path;
+    };
 
     expect(path("/pricing#plans")).toBe("/pricing");
     expect(path("/post#comment-1234")).toBe("/post");
-    expect(path("/callback#access_token=ya29.a0AeXRPp&token_type=Bearer")).toBe(
-      "/callback"
-    );
+    expect(path("/callback#access_token=ya29.a0AeXRPp&token_type=Bearer")).toBe("/callback");
     expect(path("/auth#id_token=eyJhbGciOiJSUzI1NiJ9")).toBe("/auth");
     expect(path("/x#")).toBe("/x");
     // And the two shapes that get past the `#/` test: a redirect URI which
@@ -308,45 +316,40 @@ describe("collectSchema", () => {
       collectSchema.safeParse({
         ...pageview,
         path: `/#/${"é".repeat(600)}`,
-      }).success
+      }).success,
     ).toBe(false);
-    expect(
-      collectSchema.safeParse({ ...pageview, path: `/#/${"a".repeat(1_000)}` })
-        .success
-    ).toBe(true);
+    expect(collectSchema.safeParse({ ...pageview, path: `/#/${"a".repeat(1_000)}` }).success).toBe(
+      true,
+    );
   });
 
   it("takes a platform version the headers cannot deliver", () => {
-    expect(
-      collectSchema.parse({ ...pageview, platformVersion: "15.0.0" })
-        .platformVersion
-    ).toBe("15.0.0");
+    expect(collectSchema.parse({ ...pageview, platformVersion: "15.0.0" }).platformVersion).toBe(
+      "15.0.0",
+    );
     // Optional and additive: a tracker that predates it, or a browser with no
     // `userAgentData`, sends no key at all.
     expect(collectSchema.parse(pageview)).not.toHaveProperty("platformVersion");
-    expect(
-      collectSchema.safeParse({ ...pageview, platformVersion: 15 }).success
-    ).toBe(false);
+    expect(collectSchema.safeParse({ ...pageview, platformVersion: 15 }).success).toBe(false);
     // Attacker-controlled like every other body string, so bounded like one.
     expect(
       collectSchema.safeParse({
         ...pageview,
         platformVersion: "9".repeat(33),
-      }).success
+      }).success,
     ).toBe(false);
     expect(
       collectSchema.safeParse({
         ...pageview,
         platformVersion: "é".repeat(17),
-      }).success
+      }).success,
     ).toBe(false);
   });
 
   it("bounds a path by bytes rather than characters", () => {
-    expect(
-      collectSchema.safeParse({ ...pageview, path: `/${"é".repeat(600)}` })
-        .success
-    ).toBe(false);
+    expect(collectSchema.safeParse({ ...pageview, path: `/${"é".repeat(600)}` }).success).toBe(
+      false,
+    );
   });
 
   it("bounds a name and a referrer by bytes too", () => {
@@ -357,20 +360,20 @@ describe("collectSchema", () => {
         ...pageview,
         type: "event",
         name: "é".repeat(101),
-      }).success
+      }).success,
     ).toBe(false);
     expect(
       collectSchema.safeParse({
         ...pageview,
         type: "event",
         name: "é".repeat(100),
-      }).success
+      }).success,
     ).toBe(true);
     expect(
       collectSchema.safeParse({
         ...pageview,
         referrer: `https://x.test/${"é".repeat(600)}`,
-      }).success
+      }).success,
     ).toBe(false);
   });
 
@@ -390,8 +393,9 @@ describe("collectSchema", () => {
   });
 
   it("bounds props on every axis", () => {
-    const props = (value: Record<string, unknown>) =>
-      collectSchema.safeParse({ ...pageview, props: value }).success;
+    const props = (value: Record<string, unknown>) => {
+      return collectSchema.safeParse({ ...pageview, props: value }).success;
+    };
 
     expect(props({ plan: "pro", seats: 4, trial: false })).toBe(true);
     expect(props({ nested: { a: 1 } })).toBe(false);
@@ -403,30 +407,39 @@ describe("collectSchema", () => {
     expect(props({ ["é".repeat(32)]: 1 })).toBe(true);
     expect(props({ note: "é".repeat(257) })).toBe(false);
     expect(
-      props(Object.fromEntries(Array.from({ length: 25 }, (_, i) => [i, i])))
+      props(
+        Object.fromEntries(
+          Array.from({ length: 25 }, (_, i) => {
+            return [i, i];
+          }),
+        ),
+      ),
     ).toBe(false);
     expect(
-      props(Object.fromEntries(Array.from({ length: 24 }, (_, i) => [i, i])))
+      props(
+        Object.fromEntries(
+          Array.from({ length: 24 }, (_, i) => {
+            return [i, i];
+          }),
+        ),
+      ),
     ).toBe(true);
   });
 
   it("bounds the website id a caller may name", () => {
-    expect(
-      collectSchema.safeParse({ ...pageview, wid: "w".repeat(33) }).success
-    ).toBe(false);
-    expect(
-      collectSchema.safeParse({ ...pageview, wid: "w".repeat(32) }).success
-    ).toBe(true);
+    expect(collectSchema.safeParse({ ...pageview, wid: "w".repeat(33) }).success).toBe(false);
+    expect(collectSchema.safeParse({ ...pageview, wid: "w".repeat(32) }).success).toBe(true);
   });
 
   it("rejects revenue the numeric(14, 2) column cannot hold", () => {
-    const amount = (value: unknown) =>
-      collectSchema.safeParse({
+    const amount = (value: unknown) => {
+      return collectSchema.safeParse({
         ...pageview,
         type: "event",
         name: "purchase",
         revenue: { amount: value, currency: "eur" },
       }).success;
+    };
 
     expect(amount(999_999_999_999.99)).toBe(true);
     expect(amount(-999_999_999_999.99)).toBe(true);
@@ -440,13 +453,14 @@ describe("collectSchema", () => {
   });
 
   it("takes exactly three letters of currency", () => {
-    const currency = (value: string) =>
-      collectSchema.safeParse({
+    const currency = (value: string) => {
+      return collectSchema.safeParse({
         ...pageview,
         type: "event",
         name: "purchase",
         revenue: { amount: 1, currency: value },
       });
+    };
 
     expect(currency("eur").success).toBe(true);
     expect(currency("eu").success).toBe(false);
@@ -483,18 +497,12 @@ describe("collectSchema", () => {
   });
 
   it("leaves a well-formed surrogate pair alone", () => {
-    expect(collectSchema.parse({ ...pageview, path: "/emoji-😀" }).path).toBe(
-      "/emoji-😀"
-    );
+    expect(collectSchema.parse({ ...pageview, path: "/emoji-😀" }).path).toBe("/emoji-😀");
   });
 
   it("refuses a field that was only the character it strips", () => {
-    expect(collectSchema.safeParse({ ...pageview, vid: NUL }).success).toBe(
-      false
-    );
-    expect(
-      collectSchema.safeParse({ ...pageview, type: "event", name: NUL }).success
-    ).toBe(false);
+    expect(collectSchema.safeParse({ ...pageview, vid: NUL }).success).toBe(false);
+    expect(collectSchema.safeParse({ ...pageview, type: "event", name: NUL }).success).toBe(false);
   });
 });
 
@@ -504,15 +512,13 @@ describe("POST /collect", () => {
 
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
-    expect(response.headers.get("access-control-allow-origin")).toBe(
-      "https://example.com"
-    );
+    expect(response.headers.get("access-control-allow-origin")).toBe("https://example.com");
     expect(response.headers.get("vary")).toBe("Origin");
     // Asserted whole: every entry starts with "Sec-CH-UA", so `toContain` was
     // satisfied by any prefix of the list, and dropping
     // Sec-CH-UA-Platform-Version silently empties the os_version column.
     expect(response.headers.get("accept-ch")).toBe(
-      "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+      "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version, Sec-CH-UA-Mobile, Sec-CH-UA-Model",
     );
   });
 
@@ -531,7 +537,7 @@ describe("POST /collect", () => {
       {
         "cf-ipcountry": "de",
         "x-forwarded-for": "70.41.3.18, 203.0.113.7",
-      }
+      },
     );
 
     expect(last()).toMatchObject({
@@ -986,18 +992,14 @@ describe("POST /collect", () => {
         });
 
         expect(response.status).toBe(500);
-        expect(response.headers.get("access-control-allow-origin")).toBe(
-          "https://example.com"
-        );
+        expect(response.headers.get("access-control-allow-origin")).toBe("https://example.com");
       } finally {
         error.mockRestore();
       }
     });
 
     it("is refused everything a pageview is refused", async () => {
-      expect(
-        (await collect(correction, { origin: "https://evil.test" })).status
-      ).toBe(403);
+      expect((await collect(correction, { origin: "https://evil.test" })).status).toBe(403);
       expect((await collect({ ...correction, path: "" }, {})).status).toBe(422);
 
       stub.state.website = null;
@@ -1094,9 +1096,7 @@ describe("POST /collect", () => {
   });
 
   it("rejects an unparseable body and an unknown website", async () => {
-    expect(
-      (await run<CollectArgs>(collectAction, request("not json"))).status
-    ).toBe(422);
+    expect((await run<CollectArgs>(collectAction, request("not json"))).status).toBe(422);
 
     stub.state.website = null;
 
@@ -1111,7 +1111,7 @@ describe("POST /collect", () => {
     // limit — which made one POST an arbitrary amount of heap.
     const response = await run<CollectArgs>(
       collectAction,
-      request(JSON.stringify({ ...pageview, junk: "W".repeat(40_000) }))
+      request(JSON.stringify({ ...pageview, junk: "W".repeat(40_000) })),
     );
 
     expect(response.status).toBe(422);
@@ -1123,7 +1123,7 @@ describe("POST /collect", () => {
   it("refuses an oversized body on its declared length alone", async () => {
     const response = await run<CollectArgs>(
       collectAction,
-      request(JSON.stringify(pageview), { "content-length": "999999" })
+      request(JSON.stringify(pageview), { "content-length": "999999" }),
     );
 
     expect(response.status).toBe(422);
@@ -1132,10 +1132,9 @@ describe("POST /collect", () => {
 
   it("still accepts a payload that fills every bound it allows", async () => {
     const props = Object.fromEntries(
-      Array.from({ length: 24 }, (_, index) => [
-        `k${String(index).padStart(2, "0")}${"x".repeat(60)}`,
-        "v".repeat(512),
-      ])
+      Array.from({ length: 24 }, (_, index) => {
+        return [`k${String(index).padStart(2, "0")}${"x".repeat(60)}`, "v".repeat(512)];
+      }),
     );
 
     const response = await collect({
@@ -1145,10 +1144,9 @@ describe("POST /collect", () => {
       path: `/${"p".repeat(1_023)}`,
       referrer: `https://x.test/${"r".repeat(1_000)}`,
       utm: Object.fromEntries(
-        ["source", "medium", "campaign", "term", "content"].map((key) => [
-          key,
-          "u".repeat(255),
-        ])
+        ["source", "medium", "campaign", "term", "content"].map((key) => {
+          return [key, "u".repeat(255)];
+        }),
       ),
       props,
     });
@@ -1163,20 +1161,14 @@ describe("POST /collect", () => {
     // preflight ever reaches.
     const response = await run<CollectArgs>(
       collectLoader,
-      request("", { origin: "https://example.com" }, "OPTIONS")
+      request("", { origin: "https://example.com" }, "OPTIONS"),
     );
 
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
-    expect(response.headers.get("access-control-allow-origin")).toBe(
-      "https://example.com"
-    );
-    expect(response.headers.get("access-control-allow-methods")).toBe(
-      "POST,OPTIONS"
-    );
-    expect(response.headers.get("access-control-allow-headers")).toBe(
-      "Content-Type"
-    );
+    expect(response.headers.get("access-control-allow-origin")).toBe("https://example.com");
+    expect(response.headers.get("access-control-allow-methods")).toBe("POST,OPTIONS");
+    expect(response.headers.get("access-control-allow-headers")).toBe("Content-Type");
     expect(response.headers.get("access-control-max-age")).toBe("86400");
     expect(response.headers.get("vary")).toBe("Origin");
   });
@@ -1220,7 +1212,7 @@ describe("POST /collect", () => {
 
     const response = await collect(
       { ...pageview, wid: "a-different-wid" },
-      { "x-forwarded-for": "198.51.100.4" }
+      { "x-forwarded-for": "198.51.100.4" },
     );
 
     expect(response.status).toBe(429);
@@ -1256,9 +1248,7 @@ describe("POST /collect", () => {
       // all and, outside a production server mode, with drizzle's whole
       // `Failed query: <sql> params: <values>` in the body.
       expect(await response.json()).toEqual({ message: "Internal error" });
-      expect(response.headers.get("access-control-allow-origin")).toBe(
-        "https://example.com"
-      );
+      expect(response.headers.get("access-control-allow-origin")).toBe("https://example.com");
       expect(response.headers.get("vary")).toBe("Origin");
       expect(error).toHaveBeenCalled();
     } finally {
@@ -1275,28 +1265,16 @@ describe("durationSchema", () => {
   });
 
   it("refuses anything outside a day, and non-numbers", () => {
-    expect(durationSchema.safeParse({ ...body, duration: -1 }).success).toBe(
-      false
-    );
-    expect(
-      durationSchema.safeParse({ ...body, duration: 86_400_001 }).success
-    ).toBe(false);
-    expect(
-      durationSchema.safeParse({ ...body, duration: "4200" }).success
-    ).toBe(false);
+    expect(durationSchema.safeParse({ ...body, duration: -1 }).success).toBe(false);
+    expect(durationSchema.safeParse({ ...body, duration: 86_400_001 }).success).toBe(false);
+    expect(durationSchema.safeParse({ ...body, duration: "4200" }).success).toBe(false);
     expect(durationSchema.safeParse({ ...body, vid: "" }).success).toBe(false);
   });
 
   it("bounds both ids and repairs what Postgres cannot compare", () => {
-    expect(
-      durationSchema.safeParse({ ...body, wid: "w".repeat(33) }).success
-    ).toBe(false);
-    expect(
-      durationSchema.safeParse({ ...body, vid: "v".repeat(65) }).success
-    ).toBe(false);
-    expect(durationSchema.parse({ ...body, vid: `to${NUL}ken` }).vid).toBe(
-      "token"
-    );
+    expect(durationSchema.safeParse({ ...body, wid: "w".repeat(33) }).success).toBe(false);
+    expect(durationSchema.safeParse({ ...body, vid: "v".repeat(65) }).success).toBe(false);
+    expect(durationSchema.parse({ ...body, vid: `to${NUL}ken` }).vid).toBe("token");
     expect(durationSchema.safeParse({ ...body, vid: NUL }).success).toBe(false);
   });
 });
@@ -1332,9 +1310,7 @@ describe("POST /collect/duration", () => {
   });
 
   it("rejects a foreign origin and an unknown website", async () => {
-    expect((await duration(body, { origin: "https://evil.test" })).status).toBe(
-      403
-    );
+    expect((await duration(body, { origin: "https://evil.test" })).status).toBe(403);
 
     stub.state.website = null;
 
@@ -1347,9 +1323,9 @@ describe("POST /collect/duration", () => {
       (
         await run<DurationArgs>(
           durationAction,
-          request("not json", {}, "POST", "/collect/duration")
+          request("not json", {}, "POST", "/collect/duration"),
         )
-      ).status
+      ).status,
     ).toBe(422);
     expect(stub.state.updates).toHaveLength(0);
   });
@@ -1372,30 +1348,23 @@ describe("POST /collect/duration", () => {
   it("answers its own preflight and refuses other methods", async () => {
     const options = await run<DurationArgs>(
       durationLoader,
-      request(
-        "",
-        { origin: "https://example.com" },
-        "OPTIONS",
-        "/collect/duration"
-      )
+      request("", { origin: "https://example.com" }, "OPTIONS", "/collect/duration"),
     );
 
     expect(options.status).toBe(204);
-    expect(options.headers.get("access-control-allow-methods")).toBe(
-      "POST,OPTIONS"
-    );
+    expect(options.headers.get("access-control-allow-methods")).toBe("POST,OPTIONS");
     expect(options.headers.get("vary")).toBe("Origin");
 
     const get = await run<DurationArgs>(
       durationLoader,
-      request("", {}, "GET", "/collect/duration")
+      request("", {}, "GET", "/collect/duration"),
     );
 
     expect(get.status).toBe(405);
 
     const put = await run<DurationArgs>(
       durationAction,
-      request("", {}, "PUT", "/collect/duration")
+      request("", {}, "PUT", "/collect/duration"),
     );
 
     expect(put.status).toBe(405);
@@ -1414,9 +1383,7 @@ describe("POST /collect/duration", () => {
 
       expect(response.status).toBe(500);
       expect(await response.json()).toEqual({ message: "Internal error" });
-      expect(response.headers.get("access-control-allow-origin")).toBe(
-        "https://example.com"
-      );
+      expect(response.headers.get("access-control-allow-origin")).toBe("https://example.com");
     } finally {
       error.mockRestore();
     }
@@ -1462,8 +1429,8 @@ describe("the tracker's own beacons", () => {
     ],
     mobile: false,
     platform: "Windows",
-    getHighEntropyValues: () =>
-      Promise.resolve({
+    getHighEntropyValues: () => {
+      return Promise.resolve({
         architecture: "x86",
         bitness: "64",
         brands: [
@@ -1480,7 +1447,8 @@ describe("the tracker's own beacons", () => {
         platformVersion: "15.0.0",
         uaFullVersion: "139.0.7258.67",
         wow64: false,
-      }),
+      });
+    },
   };
 
   let beacons: Beacon[] = [];
@@ -1495,21 +1463,18 @@ describe("the tracker's own beacons", () => {
   const record = (target: EventTarget) => {
     const original = target.addEventListener.bind(target) as any;
 
-    vi.spyOn(target as any, "addEventListener").mockImplementation(
-      (...args: any[]) => {
-        listeners.push([target, args[0], args[1], args[2]]);
-        original(...args);
-      }
-    );
+    vi.spyOn(target as any, "addEventListener").mockImplementation((...args: any[]) => {
+      listeners.push([target, args[0], args[1], args[2]]);
+      original(...args);
+    });
   };
 
   /** Moves the url the way a browser does: without announcing it. */
-  const at = (url: string) => REPLACE.call(history, null, "", url);
+  const at = (url: string) => {
+    return REPLACE.call(history, null, "", url);
+  };
 
-  const boot = async (
-    url: string,
-    options: { referrer?: string; hinted?: boolean } = {}
-  ) => {
+  const boot = async (url: string, options: { referrer?: string; hinted?: boolean } = {}) => {
     beacons = [];
     listeners = [];
     clock = 0;
@@ -1531,7 +1496,9 @@ describe("the tracker's own beacons", () => {
       configurable: true,
     });
 
-    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    vi.spyOn(performance, "now").mockImplementation(() => {
+      return clock;
+    });
     vi.stubGlobal("navigator", {
       language: "en-US",
       doNotTrack: null,
@@ -1556,9 +1523,11 @@ describe("the tracker's own beacons", () => {
   };
 
   /** Every pageview and event beacon, parsed by the schema that receives it. */
-  const parsed = () =>
-    beacons
-      .filter((beacon) => beacon.url === COLLECT)
+  const parsed = () => {
+    return beacons
+      .filter((beacon) => {
+        return beacon.url === COLLECT;
+      })
       .map((beacon) => {
         const result = collectSchema.safeParse(beacon.body);
 
@@ -1568,6 +1537,7 @@ describe("the tracker's own beacons", () => {
 
         return result.data!;
       });
+  };
 
   afterEach(() => {
     for (const [target, type, listener, options] of listeners) {
@@ -1659,14 +1629,20 @@ describe("the tracker's own beacons", () => {
 
     const rows = parsed();
 
-    expect(rows.map((row) => row.path)).toEqual([
-      "/",
-      "/#/orders",
-      "/#/settings",
-    ]);
+    expect(
+      rows.map((row) => {
+        return row.path;
+      }),
+    ).toEqual(["/", "/#/orders", "/#/settings"]);
     // Three views, three tokens: a hash route is a navigation, so it takes the
     // duration beacon and the bounce clear that a pushState takes.
-    expect(new Set(rows.map((row) => row.vid)).size).toBe(3);
+    expect(
+      new Set(
+        rows.map((row) => {
+          return row.vid;
+        }),
+      ).size,
+    ).toBe(3);
   });
 
   it("posts an anchor as the page it is a position inside", async () => {
@@ -1741,7 +1717,10 @@ describe("the tracker's own beacons", () => {
     clock = 7_000;
     window.dispatchEvent(new Event("pagehide"));
 
-    const beacon = beacons.find((entry) => entry.url === DURATION);
+    const beacon = beacons.find((entry) => {
+      return entry.url === DURATION;
+    });
+
     const result = durationSchema.safeParse(beacon?.body);
 
     expect(result.error?.issues[0]?.message ?? "ok").toBe("ok");
@@ -1765,10 +1744,9 @@ describe("the tracker's own beacons", () => {
 
     fire("é".repeat(400), {
       props: Object.fromEntries(
-        Array.from({ length: 40 }, (_, index) => [
-          `é${index}${"k".repeat(200)}`,
-          "é".repeat(900),
-        ])
+        Array.from({ length: 40 }, (_, index) => {
+          return [`é${index}${"k".repeat(200)}`, "é".repeat(900)];
+        }),
       ),
     });
 

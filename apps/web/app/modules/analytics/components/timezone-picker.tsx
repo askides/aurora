@@ -33,7 +33,9 @@ function offsetOf(zone: string) {
       timeZoneName: "shortOffset",
     })
       .formatToParts(new Date())
-      .find((part) => part.type === "timeZoneName")?.value ?? "";
+      .find((part) => {
+        return part.type === "timeZoneName";
+      })?.value ?? "";
 
   offsets.set(zone, label);
 
@@ -54,16 +56,17 @@ export function TimezonePicker({
   // Canonicalised for the same reason the list is: a host reporting
   // `Asia/Calcutta` would otherwise mark nothing at all, because the row that
   // zone is offered under is `Asia/Kolkata`.
-  const detected = useMemo(
-    () => canonicalTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone),
-    []
-  );
+  const detected = useMemo(() => {
+    return canonicalTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  }, []);
 
   return (
     <Combobox
       items={zones}
       value={value}
-      onValueChange={(next: string | null) => next && onChange(next)}
+      onValueChange={(next: string | null) => {
+        return next && onChange(next);
+      }}
     >
       <ComboboxTrigger className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-lg bg-muted px-2 font-mono text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
         <GlobeIcon className="size-3.5 shrink-0" />
@@ -76,15 +79,17 @@ export function TimezonePicker({
         <ComboboxEmpty>No time zone found</ComboboxEmpty>
 
         <ComboboxList>
-          {(zone: string) => (
-            <ComboboxItem key={zone} value={zone}>
-              <span className="truncate font-mono text-xs">{zone}</span>
+          {(zone: string) => {
+            return (
+              <ComboboxItem key={zone} value={zone}>
+                <span className="truncate font-mono text-xs">{zone}</span>
 
-              <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                {zone === detected ? "detected" : offsetOf(zone)}
-              </span>
-            </ComboboxItem>
-          )}
+                <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                  {zone === detected ? "detected" : offsetOf(zone)}
+                </span>
+              </ComboboxItem>
+            );
+          }}
         </ComboboxList>
       </ComboboxContent>
     </Combobox>

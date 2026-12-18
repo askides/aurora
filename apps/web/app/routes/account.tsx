@@ -1,7 +1,10 @@
+import { TriangleAlertIcon } from "lucide-react";
 import { useEffect } from "react";
 import { Form, useNavigation } from "react-router";
-import { TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
+import { updateUser } from "~/modules/auth/queries.server";
+import { requireUser } from "~/modules/auth/session.server";
 import {
   Page,
   PageDescription,
@@ -12,20 +15,14 @@ import {
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/shared/ui/card";
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "~/shared/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import { Spinner } from "~/shared/ui/spinner";
-import { updateUser } from "~/modules/auth/queries.server";
-import { requireUser } from "~/modules/auth/session.server";
-import { z } from "zod";
 import type { Route } from "./+types/account";
 
-export const meta = () => [{ title: "Account — Aurora" }];
+export const meta = () => {
+  return [{ title: "Account — Aurora" }];
+};
 
 export const accountSchema = z.object({
   firstname: z.string().min(1, "First name is required"),
@@ -75,10 +72,7 @@ export async function action({ request }: Route.ActionArgs) {
   return { ok: true };
 }
 
-export default function Account({
-  loaderData,
-  actionData,
-}: Route.ComponentProps) {
+export default function Account({ loaderData, actionData }: Route.ComponentProps) {
   const { user } = loaderData;
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
@@ -94,9 +88,7 @@ export default function Account({
       <PageHeader>
         <PageHeading>
           <PageTitle>Account</PageTitle>
-          <PageDescription>
-            Your sign-in details for this Aurora instance.
-          </PageDescription>
+          <PageDescription>Your sign-in details for this Aurora instance.</PageDescription>
         </PageHeading>
       </PageHeader>
 
@@ -162,22 +154,14 @@ export default function Account({
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="password">New password</FieldLabel>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                />
+                <Input id="password" name="password" type="password" autoComplete="new-password" />
                 <FieldDescription>
-                  Leave blank to keep your current password. Minimum 8
-                  characters.
+                  Leave blank to keep your current password. Minimum 8 characters.
                 </FieldDescription>
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="confirmPassword">
-                  Repeat new password
-                </FieldLabel>
+                <FieldLabel htmlFor="confirmPassword">Repeat new password</FieldLabel>
                 <Input
                   id="confirmPassword"
                   name="confirmPassword"

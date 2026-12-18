@@ -10,10 +10,7 @@ if (!sessionSecret) {
   throw new Error("SESSION_SECRET is not set");
 }
 
-export const sessionStorage = createCookieSessionStorage<
-  SessionData,
-  SessionFlashData
->({
+export const sessionStorage = createCookieSessionStorage<SessionData, SessionFlashData>({
   cookie: {
     name: "__aurora_session",
     httpOnly: true,
@@ -37,9 +34,7 @@ export type SessionUser = {
 };
 
 /** Resolves the signed-in user, or null. Never throws. */
-export async function getCurrentUser(
-  request: Request
-): Promise<SessionUser | null> {
+export async function getCurrentUser(request: Request): Promise<SessionUser | null> {
   const session = await getSession(request.headers.get("Cookie"));
   const userId = session.get("userId");
 
@@ -64,6 +59,7 @@ export async function requireUser(request: Request): Promise<SessionUser> {
 
   if (!user) {
     const url = new URL(request.url);
+
     const params = new URLSearchParams({
       redirectTo: url.pathname + url.search,
     });
@@ -76,6 +72,7 @@ export async function requireUser(request: Request): Promise<SessionUser> {
 
 export async function createUserSession(userId: string, redirectTo: string) {
   const session = await getSession();
+
   session.set("userId", userId);
 
   return redirect(redirectTo, {

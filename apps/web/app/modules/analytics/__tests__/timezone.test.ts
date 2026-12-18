@@ -11,31 +11,24 @@ import {
 } from "../timezone";
 
 /** The calendar hands back local-field Dates; the suite runs with TZ=UTC. */
-const picked = (year: number, month: number, day: number) =>
-  new Date(year, month - 1, day);
+const picked = (year: number, month: number, day: number) => {
+  return new Date(year, month - 1, day);
+};
 
 describe("startOfZonedDay", () => {
   it("snaps to midnight in the charted zone, not the browser's", () => {
     // Aug 1 in Rome is CEST, so its midnight is 22:00 the previous day in UTC.
     // date-fns startOfDay would answer Aug 1 00:00 UTC — two hours of Aug 1 in
     // the zone the chart is bucketed by, missing from the window.
-    expect(startOfZonedDay(picked(2026, 8, 1), "Europe/Rome")).toBe(
-      Date.UTC(2026, 6, 31, 22)
-    );
-    expect(startOfZonedDay(picked(2026, 8, 1), "America/New_York")).toBe(
-      Date.UTC(2026, 7, 1, 4)
-    );
-    expect(startOfZonedDay(picked(2026, 8, 1), "Asia/Tokyo")).toBe(
-      Date.UTC(2026, 6, 31, 15)
-    );
+    expect(startOfZonedDay(picked(2026, 8, 1), "Europe/Rome")).toBe(Date.UTC(2026, 6, 31, 22));
+    expect(startOfZonedDay(picked(2026, 8, 1), "America/New_York")).toBe(Date.UTC(2026, 7, 1, 4));
+    expect(startOfZonedDay(picked(2026, 8, 1), "Asia/Tokyo")).toBe(Date.UTC(2026, 6, 31, 15));
   });
 
   it("uses the offset in force on the day, not one sampled elsewhere", () => {
     // Rome is UTC+1 in January and UTC+2 in August. A single offset for the
     // whole year is wrong for half of it.
-    expect(startOfZonedDay(picked(2026, 1, 15), "Europe/Rome")).toBe(
-      Date.UTC(2026, 0, 14, 23)
-    );
+    expect(startOfZonedDay(picked(2026, 1, 15), "Europe/Rome")).toBe(Date.UTC(2026, 0, 14, 23));
   });
 
   it("resolves the midnight that DST skips forward", () => {
@@ -49,24 +42,19 @@ describe("startOfZonedDay", () => {
     // forward, both in `timestamp AT TIME ZONE` and in the `date_trunc` the
     // buckets are grouped by, so the two have to meet here or the chart is
     // drawn against a day the stats were not counted over.
-    expect(startOfZonedDay(picked(2026, 9, 6), "America/Santiago")).toBe(
-      Date.UTC(2026, 8, 6, 4)
-    );
+    expect(startOfZonedDay(picked(2026, 9, 6), "America/Santiago")).toBe(Date.UTC(2026, 8, 6, 4));
   });
 
   it.each([
     ["America/Havana", 2026, 3, 8, Date.UTC(2026, 2, 8, 5)],
     ["Atlantic/Azores", 2026, 3, 29, Date.UTC(2026, 2, 29, 1)],
-  ])(
-    "starts %s's %i-%i-%i at the first instant the day has",
-    (tz, year, month, day, expected) => {
-      // The other two zones the picker offers whose transition opens at 00:00.
-      // Each read as the previous day's 23:00 before the gap was resolved
-      // forward, which is what made a single click on the transition day label
-      // itself "Mar 7 - Mar 8" and, on reopening the picker, apply as 47 hours.
-      expect(startOfZonedDay(picked(year, month, day), tz)).toBe(expected);
-    }
-  );
+  ])("starts %s's %i-%i-%i at the first instant the day has", (tz, year, month, day, expected) => {
+    // The other two zones the picker offers whose transition opens at 00:00.
+    // Each read as the previous day's 23:00 before the gap was resolved
+    // forward, which is what made a single click on the transition day label
+    // itself "Mar 7 - Mar 8" and, on reopening the picker, apply as 47 hours.
+    expect(startOfZonedDay(picked(year, month, day), tz)).toBe(expected);
+  });
 
   it("keeps a gap day exactly one hour short", () => {
     // The consequence the window has to show: Havana's 2026-03-08 is 23 hours,
@@ -95,11 +83,9 @@ describe("endOfZonedDayExclusive", () => {
     // boundary belongs to the *next* window and this one stops just short of
     // it; the last-millisecond form left that millisecond in neither.
     expect(endOfZonedDayExclusive(picked(2026, 8, 1), "Europe/Rome")).toBe(
-      Date.UTC(2026, 7, 1, 22)
+      Date.UTC(2026, 7, 1, 22),
     );
-    expect(endOfZonedDayExclusive(picked(2026, 8, 1), "Asia/Tokyo")).toBe(
-      Date.UTC(2026, 7, 1, 15)
-    );
+    expect(endOfZonedDayExclusive(picked(2026, 8, 1), "Asia/Tokyo")).toBe(Date.UTC(2026, 7, 1, 15));
   });
 
   it("meets the next day's start exactly, so windows tile", () => {
@@ -107,13 +93,13 @@ describe("endOfZonedDayExclusive", () => {
     // the later window only. A gap of a millisecond here is an event nothing
     // counts; an overlap is an event counted twice.
     expect(endOfZonedDayExclusive(picked(2026, 8, 1), "Europe/Rome")).toBe(
-      startOfZonedDay(picked(2026, 8, 2), "Europe/Rome")
+      startOfZonedDay(picked(2026, 8, 2), "Europe/Rome"),
     );
   });
 
   it("rolls over the end of a month", () => {
     expect(endOfZonedDayExclusive(picked(2026, 8, 31), "Europe/Rome")).toBe(
-      startOfZonedDay(picked(2026, 9, 1), "Europe/Rome")
+      startOfZonedDay(picked(2026, 9, 1), "Europe/Rome"),
     );
   });
 
@@ -160,9 +146,7 @@ describe("zonedCalendarDay", () => {
     const from = startOfZonedDay(picked(2026, 8, 1), "Asia/Tokyo");
     const day = zonedCalendarDay(from, "Asia/Tokyo");
 
-    expect([day.getFullYear(), day.getMonth() + 1, day.getDate()]).toEqual([
-      2026, 8, 1,
-    ]);
+    expect([day.getFullYear(), day.getMonth() + 1, day.getDate()]).toEqual([2026, 8, 1]);
     expect(startOfZonedDay(day, "Asia/Tokyo")).toBe(from);
   });
 
@@ -189,12 +173,8 @@ describe("zonedCalendarDay", () => {
 describe("zonedWallClock", () => {
   it("relabels an instant as the clock it reads in the zone", () => {
     // The space the chart's buckets live in: wall clock in `tz`, labelled UTC.
-    expect(zonedWallClock(Date.UTC(2026, 7, 1, 22), "Europe/Rome")).toBe(
-      Date.UTC(2026, 7, 2)
-    );
-    expect(zonedWallClock(Date.UTC(2026, 7, 1, 22), "UTC")).toBe(
-      Date.UTC(2026, 7, 1, 22)
-    );
+    expect(zonedWallClock(Date.UTC(2026, 7, 1, 22), "Europe/Rome")).toBe(Date.UTC(2026, 7, 2));
+    expect(zonedWallClock(Date.UTC(2026, 7, 1, 22), "UTC")).toBe(Date.UTC(2026, 7, 1, 22));
   });
 
   it("puts a window's exclusive end on the bucket that follows the last one", () => {
@@ -207,7 +187,9 @@ describe("zonedWallClock", () => {
 });
 
 /** A bucket as the query hands it over: wall clock in `tz`, labelled UTC. */
-const bucket = (iso: string) => ({ timeseries: iso, count: 0 });
+const bucket = (iso: string) => {
+  return { timeseries: iso, count: 0 };
+};
 
 describe("bucketsWithin", () => {
   it("drops the empty bucket the padding adds past an exclusive end", () => {
@@ -216,10 +198,7 @@ describe("bucketsWithin", () => {
     // returns a 25th bucket that the counts beside it can never fill.
     const to = endOfZonedDayExclusive(new Date(2026, 7, 1), "America/New_York");
 
-    const series = [
-      bucket("2026-08-01T23:00:00.000Z"),
-      bucket("2026-08-02T00:00:00.000Z"),
-    ];
+    const series = [bucket("2026-08-01T23:00:00.000Z"), bucket("2026-08-02T00:00:00.000Z")];
 
     expect(bucketsWithin(series, to, "America/New_York")).toEqual([series[0]]);
   });
@@ -228,10 +207,7 @@ describe("bucketsWithin", () => {
     // Presets end at `now`, mid-bucket. That bucket is the one with today's
     // traffic in it and dropping it would blank the right-hand end of the chart.
     const to = Date.parse("2026-08-04T17:42:00.000Z");
-    const series = [
-      bucket("2026-08-04T14:00:00.000Z"),
-      bucket("2026-08-04T15:00:00.000Z"),
-    ];
+    const series = [bucket("2026-08-04T14:00:00.000Z"), bucket("2026-08-04T15:00:00.000Z")];
 
     expect(bucketsWithin(series, to, "Europe/Rome")).toEqual(series);
   });
@@ -241,24 +217,20 @@ describe("bucketsWithin", () => {
     // against the instant would cut the last two hours off every European
     // afternoon and be invisible to anyone testing from UTC.
     const to = Date.parse("2026-08-04T17:42:00.000Z");
+
     const series = [
       bucket("2026-08-04T18:00:00.000Z"),
       bucket("2026-08-04T19:00:00.000Z"),
       bucket("2026-08-04T20:00:00.000Z"),
     ];
 
-    expect(bucketsWithin(series, to, "Europe/Rome")).toEqual([
-      series[0],
-      series[1],
-    ]);
+    expect(bucketsWithin(series, to, "Europe/Rome")).toEqual([series[0], series[1]]);
   });
 
   it("leaves a window that ends on no bucket at all alone", () => {
     const series = [bucket("2026-08-01T00:00:00.000Z")];
 
-    expect(
-      bucketsWithin(series, Date.parse("2026-09-01T00:00:00Z"), "UTC")
-    ).toEqual(series);
+    expect(bucketsWithin(series, Date.parse("2026-09-01T00:00:00Z"), "UTC")).toEqual(series);
   });
 });
 
@@ -291,13 +263,14 @@ const LEGACY_ALIASES: [string, string][] = [
 ];
 
 /** The wall clock a zone reads at an instant, to the minute. */
-const reading = (tz: string, at: number) =>
-  new Intl.DateTimeFormat("en-US", {
+const reading = (tz: string, at: number) => {
+  return new Intl.DateTimeFormat("en-US", {
     timeZone: tz,
     hourCycle: "h23",
     dateStyle: "short",
     timeStyle: "short",
   }).format(at);
+};
 
 describe("isValidTimeZone", () => {
   it("accepts the names the pickers offer and rejects the rest", () => {
@@ -305,23 +278,17 @@ describe("isValidTimeZone", () => {
     expect(isValidTimeZone("Not/AZone")).toBe(false);
   });
 
-  it.each(LEGACY_ALIASES)(
-    "rejects %s, which Postgres has no such zone for",
-    (alias) => {
-      // Intl says yes to all of these, which is exactly the defect: this
-      // predicate is what the query layer's isZoneName defers to before the
-      // name reaches `AT TIME ZONE`, so accepting one turned a bad ?tz= into a
-      // 500 out of Postgres instead of a 400 out of the loader.
-      expect(isValidTimeZone(alias)).toBe(false);
-    }
-  );
+  it.each(LEGACY_ALIASES)("rejects %s, which Postgres has no such zone for", (alias) => {
+    // Intl says yes to all of these, which is exactly the defect: this
+    // predicate is what the query layer's isZoneName defers to before the
+    // name reaches `AT TIME ZONE`, so accepting one turned a bad ?tz= into a
+    // 500 out of Postgres instead of a 400 out of the loader.
+    expect(isValidTimeZone(alias)).toBe(false);
+  });
 
-  it.each(LEGACY_ALIASES)(
-    "accepts the zone %s is offered as",
-    (_, canonical) => {
-      expect(isValidTimeZone(canonical)).toBe(true);
-    }
-  );
+  it.each(LEGACY_ALIASES)("accepts the zone %s is offered as", (_, canonical) => {
+    expect(isValidTimeZone(canonical)).toBe(true);
+  });
 
   it.each([
     "US/Eastern",
@@ -377,7 +344,7 @@ describe("canonicalTimeZone", () => {
 
         expect(reading(canonical, at)).toBe(reading(alias, at));
       }
-    }
+    },
   );
 });
 
@@ -387,7 +354,11 @@ describe("listTimeZones", () => {
   it("offers nothing the loader would then refuse", () => {
     // The invariant the picker rests on: every row it draws is a name the
     // dashboard can actually be loaded with.
-    expect(zones.filter((zone) => !isValidTimeZone(zone))).toEqual([]);
+    expect(
+      zones.filter((zone) => {
+        return !isValidTimeZone(zone);
+      }),
+    ).toEqual([]);
   });
 
   it("offers the canonical name instead of dropping the region", () => {
@@ -408,7 +379,11 @@ describe("listTimeZones", () => {
     const [first, ...rest] = zones;
 
     expect(first).toBe("UTC");
-    expect(rest.every((zone, i) => i === 0 || rest[i - 1] < zone)).toBe(true);
+    expect(
+      rest.every((zone, i) => {
+        return i === 0 || rest[i - 1] < zone;
+      }),
+    ).toBe(true);
     expect(rest).not.toContain("UTC");
   });
 });

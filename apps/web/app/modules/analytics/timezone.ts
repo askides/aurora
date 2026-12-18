@@ -94,7 +94,9 @@ export function listTimeZones() {
   const zones = Intl.supportedValuesOf?.("timeZone") ?? [];
 
   const named = [...new Set(zones.map(canonicalTimeZone))]
-    .filter((zone) => zone !== "UTC")
+    .filter((zone) => {
+      return zone !== "UTC";
+    })
     // The rule guards against mutating a caller's array; this one was built two
     // lines up and nothing else can see it. toSorted would need lib: es2023.
     // oxlint-disable-next-line unicorn/no-array-sort
@@ -232,14 +234,7 @@ function offsetAt(tz: string, at: number) {
   // was read at; offsets are whole minutes and the remainder would otherwise
   // show up as one.
   return (
-    Date.UTC(
-      fields.year,
-      fields.month - 1,
-      fields.day,
-      fields.hour,
-      fields.minute,
-      fields.second
-    ) -
+    Date.UTC(fields.year, fields.month - 1, fields.day, fields.hour, fields.minute, fields.second) -
     Math.floor(at / 1000) * 1000
   );
 }
@@ -253,7 +248,7 @@ function instantOf(
   hour: number,
   minute: number,
   second: number,
-  ms: number
+  ms: number,
 ) {
   const wall = Date.UTC(year, month - 1, day, hour, minute, second, ms);
 
@@ -295,16 +290,7 @@ function instantOf(
  * disagree about which date it is.
  */
 export function startOfZonedDay(day: Date, tz: string) {
-  return instantOf(
-    tz,
-    day.getFullYear(),
-    day.getMonth() + 1,
-    day.getDate(),
-    0,
-    0,
-    0,
-    0
-  );
+  return instantOf(tz, day.getFullYear(), day.getMonth() + 1, day.getDate(), 0, 0, 0, 0);
 }
 
 /**
@@ -326,16 +312,7 @@ export function startOfZonedDay(day: Date, tz: string) {
  * startOfZonedDay does.
  */
 export function endOfZonedDayExclusive(day: Date, tz: string) {
-  return instantOf(
-    tz,
-    day.getFullYear(),
-    day.getMonth() + 1,
-    day.getDate() + 1,
-    0,
-    0,
-    0,
-    0
-  );
+  return instantOf(tz, day.getFullYear(), day.getMonth() + 1, day.getDate() + 1, 0, 0, 0, 0);
 }
 
 /**
@@ -377,7 +354,7 @@ export function zonedWallClock(at: number, tz: string) {
     fields.day,
     fields.hour,
     fields.minute,
-    fields.second
+    fields.second,
   );
 }
 
@@ -403,9 +380,11 @@ export function zonedWallClock(at: number, tz: string) {
 export function bucketsWithin<T extends { timeseries: string }>(
   series: T[],
   to: number,
-  tz: string
+  tz: string,
 ) {
   const end = zonedWallClock(to, tz);
 
-  return series.filter((point) => Date.parse(point.timeseries) < end);
+  return series.filter((point) => {
+    return Date.parse(point.timeseries) < end;
+  });
 }

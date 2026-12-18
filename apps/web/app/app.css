@@ -304,8 +304,7 @@
   /* Thin, self-effacing scrollbars — dense tables scroll a lot here. */
   * {
     scrollbar-width: thin;
-    scrollbar-color: color-mix(in oklch, var(--foreground) 20%, transparent)
-      transparent;
+    scrollbar-color: color-mix(in oklch, var(--foreground) 20%, transparent) transparent;
   }
 
   *::-webkit-scrollbar {

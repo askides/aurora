@@ -1,8 +1,8 @@
 import { ArrowDownIcon, ArrowUpIcon, MinusIcon } from "lucide-react";
 import { MetricHint } from "~/shared/components/metric-hint";
-import { Card, CardContent } from "~/shared/ui/card";
 import type { Trend } from "~/shared/lib/format";
 import { cn } from "~/shared/lib/utils";
+import { Card, CardContent } from "~/shared/ui/card";
 
 const TREND_ICONS = {
   up: ArrowUpIcon,
@@ -55,7 +55,7 @@ export function StatCard({
             <span
               className={cn(
                 "inline-flex items-center gap-1 font-mono",
-                trendTone(trend.direction, invertTrend)
+                trendTone(trend.direction, invertTrend),
               )}
             >
               <TrendIcon className="size-3" />

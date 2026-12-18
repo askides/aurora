@@ -3,6 +3,14 @@ import { useId, useMemo } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { MetricHint } from "~/shared/components/metric-hint";
 import {
+  formatBucket,
+  formatBucketLong,
+  formatBucketWithDay,
+  formatCompactNumber,
+  formatNumber,
+} from "~/shared/lib/format";
+import { cn } from "~/shared/lib/utils";
+import {
   Card,
   CardAction,
   CardContent,
@@ -16,22 +24,8 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "~/shared/ui/chart";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "~/shared/ui/empty";
-import {
-  formatBucket,
-  formatBucketLong,
-  formatBucketWithDay,
-  formatCompactNumber,
-  formatNumber,
-} from "~/shared/lib/format";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "~/shared/ui/empty";
 import type { TimeseriesPoint } from "../types";
-import { cn } from "~/shared/lib/utils";
 
 const chartConfig = {
   count: { label: "Pageviews", color: "var(--color-chart-1)" },
@@ -77,7 +71,7 @@ function useBucketLabels(data: TimeseriesPoint[], unit: "hour" | "day") {
 
       labels.set(
         point.timeseries,
-        (seen.get(hour) ?? 0) > 1 ? formatBucketWithDay(point.timeseries) : hour
+        (seen.get(hour) ?? 0) > 1 ? formatBucketWithDay(point.timeseries) : hour,
       );
     }
 
@@ -85,18 +79,15 @@ function useBucketLabels(data: TimeseriesPoint[], unit: "hour" | "day") {
   }, [data, unit]);
 }
 
-export function TimeseriesChart({
-  data,
-  unit,
-}: {
-  data: TimeseriesPoint[];
-  unit: "hour" | "day";
-}) {
+export function TimeseriesChart({ data, unit }: { data: TimeseriesPoint[]; unit: "hour" | "day" }) {
   // Two charts can share a page, and a shared gradient id would make the second
   // one paint with the first one's fill.
   const gradientId = `aurora-curtain-${useId().replace(/:/g, "")}`;
 
-  const peak = data.reduce((max, point) => Math.max(max, point.count), 0);
+  const peak = data.reduce((max, point) => {
+    return Math.max(max, point.count);
+  }, 0);
+
   const labels = useBucketLabels(data, unit);
 
   // `accessibilityLayer` makes Recharts emit `role="application"` with
@@ -107,12 +98,9 @@ export function TimeseriesChart({
   const label =
     data.length === 0
       ? "Pageviews chart, no data in this range"
-      : `Pageviews per ${unit}, ${formatBucketLong(
-          data[0].timeseries,
-          unit
-        )} to ${formatBucketLong(
+      : `Pageviews per ${unit}, ${formatBucketLong(data[0].timeseries, unit)} to ${formatBucketLong(
           data[data.length - 1].timeseries,
-          unit
+          unit,
         )}, peak ${formatNumber(peak)}`;
 
   return (
@@ -127,9 +115,7 @@ export function TimeseriesChart({
         </CardDescription>
         <CardAction className="text-right">
           <div className="text-eyebrow text-muted-foreground">Peak</div>
-          <div className="num text-sm font-medium">
-            {formatCompactNumber(peak)}
-          </div>
+          <div className="num text-sm font-medium">{formatCompactNumber(peak)}</div>
         </CardAction>
       </CardHeader>
       <CardContent>
@@ -141,16 +127,12 @@ export function TimeseriesChart({
               </EmptyMedia>
               <EmptyTitle>No pageviews in this range</EmptyTitle>
               <EmptyDescription>
-                If the site is live, the tracking snippet may not be installed
-                yet.
+                If the site is live, the tracking snippet may not be installed yet.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
-          <ChartContainer
-            config={chartConfig}
-            className={cn("aspect-auto w-full", BODY_HEIGHT)}
-          >
+          <ChartContainer config={chartConfig} className={cn("aspect-auto w-full", BODY_HEIGHT)}>
             <AreaChart
               accessibilityLayer
               aria-label={label}
@@ -165,21 +147,9 @@ export function TimeseriesChart({
                  * rather than Recharts' 0.6 default.
                  */}
                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                  <stop
-                    offset="0%"
-                    stopColor="var(--color-chart-2)"
-                    stopOpacity={0.38}
-                  />
-                  <stop
-                    offset="45%"
-                    stopColor="var(--color-chart-1)"
-                    stopOpacity={0.2}
-                  />
-                  <stop
-                    offset="100%"
-                    stopColor="var(--color-chart-1)"
-                    stopOpacity={0}
-                  />
+                  <stop offset="0%" stopColor="var(--color-chart-2)" stopOpacity={0.38} />
+                  <stop offset="45%" stopColor="var(--color-chart-1)" stopOpacity={0.2} />
+                  <stop offset="100%" stopColor="var(--color-chart-1)" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
@@ -190,9 +160,9 @@ export function TimeseriesChart({
                 tickMargin={8}
                 minTickGap={24}
                 fontSize={11}
-                tickFormatter={(value) =>
-                  labels.get(String(value)) ?? formatBucket(String(value), unit)
-                }
+                tickFormatter={(value) => {
+                  return labels.get(String(value)) ?? formatBucket(String(value), unit);
+                }}
               />
               <YAxis
                 width={40}
@@ -207,9 +177,9 @@ export function TimeseriesChart({
                 content={
                   <ChartTooltipContent
                     indicator="line"
-                    labelFormatter={(value) =>
-                      formatBucketLong(String(value), unit)
-                    }
+                    labelFormatter={(value) => {
+                      return formatBucketLong(String(value), unit);
+                    }}
                   />
                 }
               />

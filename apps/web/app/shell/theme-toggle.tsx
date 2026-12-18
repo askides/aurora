@@ -1,6 +1,6 @@
 import { Moon, Sun } from "lucide-react";
-import { Button } from "~/shared/ui/button";
 import { useTheme } from "~/shared/hooks/use-theme";
+import { Button } from "~/shared/ui/button";
 
 /**
  * The icon is held back until `mounted` because the theme is read from the

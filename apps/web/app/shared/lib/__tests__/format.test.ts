@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+// Cross-module on purpose: formatDateRange takes a zone, so the expected
+// boundaries have to come from the module that defines what a zoned day is.
+import { endOfZonedDayExclusive, startOfZonedDay } from "~/modules/analytics/timezone";
 import {
   countryFlag,
   durationChange,
@@ -12,12 +15,6 @@ import {
   pointChange,
   trend,
 } from "../format";
-// Cross-module on purpose: formatDateRange takes a zone, so the expected
-// boundaries have to come from the module that defines what a zoned day is.
-import {
-  endOfZonedDayExclusive,
-  startOfZonedDay,
-} from "~/modules/analytics/timezone";
 
 describe("formatDuration", () => {
   it("tells a window that measured nothing from one that measured zero", () => {
@@ -27,15 +24,12 @@ describe("formatDuration", () => {
     expect(formatDuration(0)).toBe("0s");
   });
 
-  it.each([1, 400, 499])(
-    "keeps a measured %ims from reading as the zero it is not",
-    (ms) => {
-      // Rounding to whole seconds put a real sub-second average into the exact
-      // string this module reserves for "never measured is not zero" — a site
-      // of instant bounces was indistinguishable from one with no beacons.
-      expect(formatDuration(ms)).toBe("<1s");
-    }
-  );
+  it.each([1, 400, 499])("keeps a measured %ims from reading as the zero it is not", (ms) => {
+    // Rounding to whole seconds put a real sub-second average into the exact
+    // string this module reserves for "never measured is not zero" — a site
+    // of instant bounces was indistinguishable from one with no beacons.
+    expect(formatDuration(ms)).toBe("<1s");
+  });
 
   it.each([
     [500, "1s"],
@@ -152,14 +146,12 @@ describe("formatMoney", () => {
 });
 
 /** A window as the picker sends it: zoned midnights, the end exclusive. */
-const pickedWindow = (
-  tz: string,
-  from: [number, number],
-  to: [number, number]
-) => ({
-  from: startOfZonedDay(new Date(2026, from[0] - 1, from[1]), tz),
-  to: endOfZonedDayExclusive(new Date(2026, to[0] - 1, to[1]), tz),
-});
+const pickedWindow = (tz: string, from: [number, number], to: [number, number]) => {
+  return {
+    from: startOfZonedDay(new Date(2026, from[0] - 1, from[1]), tz),
+    to: endOfZonedDayExclusive(new Date(2026, to[0] - 1, to[1]), tz),
+  };
+};
 
 describe("formatDateRange", () => {
   it("labels a single picked day as that day", () => {
@@ -182,9 +174,7 @@ describe("formatDateRange", () => {
     const { from, to } = pickedWindow("Asia/Tokyo", [8, 1], [8, 4]);
 
     expect(formatDateRange(from, to, "Asia/Tokyo")).toBe("Aug 1 – Aug 4");
-    expect(formatDateRange(from, to, "America/Los_Angeles")).toBe(
-      "Jul 31 – Aug 4"
-    );
+    expect(formatDateRange(from, to, "America/Los_Angeles")).toBe("Jul 31 – Aug 4");
   });
 
   it("qualifies the year when the window really spans two", () => {
@@ -209,9 +199,7 @@ describe("formatDateRange", () => {
     // end reaching this is often not a midnight at all.
     const from = startOfZonedDay(new Date(2026, 7, 4), "Europe/Rome");
 
-    expect(formatDateRange(from, from + 13 * 3_600_000, "Europe/Rome")).toBe(
-      "Aug 4"
-    );
+    expect(formatDateRange(from, from + 13 * 3_600_000, "Europe/Rome")).toBe("Aug 4");
   });
 });
 
@@ -233,9 +221,13 @@ describe("formatChannel", () => {
   it("names the five values the column is constrained to", () => {
     // Stored lowercase, and the panel would otherwise print "search" under a
     // capitalised header beside four capitalised siblings.
-    expect(
-      ["direct", "search", "social", "referral", "campaign"].map(formatChannel)
-    ).toEqual(["Direct", "Search", "Social", "Referral", "Campaign"]);
+    expect(["direct", "search", "social", "referral", "campaign"].map(formatChannel)).toEqual([
+      "Direct",
+      "Search",
+      "Social",
+      "Referral",
+      "Campaign",
+    ]);
   });
 
   it("echoes anything the check constraint would have refused", () => {

@@ -1,4 +1,3 @@
-import { createId } from "~/db/id";
 import { relations, sql } from "drizzle-orm";
 import {
   boolean,
@@ -12,6 +11,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { createId } from "~/db/id";
 
 /**
  * Drizzle has no `@default(cuid())` or `@updatedAt`, so both are explicit here.
@@ -19,21 +19,26 @@ import {
  * `created_at AT TIME ZONE $tz`, which only yields correct buckets when the
  * column stores an instant rather than a naive local time.
  */
-const id = () =>
-  text("id")
+const id = () => {
+  return text("id")
     .primaryKey()
-    .$defaultFn(() => createId());
+    .$defaultFn(() => {
+      return createId();
+    });
+};
 
-const createdAt = (precision: 3 | 6) =>
-  timestamp("created_at", { withTimezone: true, precision })
-    .notNull()
-    .defaultNow();
+const createdAt = (precision: 3 | 6) => {
+  return timestamp("created_at", { withTimezone: true, precision }).notNull().defaultNow();
+};
 
-const updatedAt = (precision: 3 | 6) =>
-  timestamp("updated_at", { withTimezone: true, precision })
+const updatedAt = (precision: 3 | 6) => {
+  return timestamp("updated_at", { withTimezone: true, precision })
     .notNull()
     .defaultNow()
-    .$onUpdate(() => new Date());
+    .$onUpdate(() => {
+      return new Date();
+    });
+};
 
 export const users = pgTable("users", {
   id: id(),
@@ -54,13 +59,20 @@ export const websites = pgTable(
     is_public: boolean("is_public").notNull().default(false),
     user_id: text("user_id")
       .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+      .references(
+        () => {
+          return users.id;
+        },
+        { onDelete: "cascade" },
+      ),
     created_at: createdAt(3),
     updated_at: updatedAt(3),
   },
   // Postgres does not index foreign key columns automatically, and deleting a
   // user has to scan this table to cascade.
-  (t) => [index("websites_user_id_idx").on(t.user_id)]
+  (t) => {
+    return [index("websites_user_id_idx").on(t.user_id)];
+  },
 );
 
 /** A pageview or a named custom event; the check constraint below pins both. */
@@ -71,12 +83,7 @@ export type EventType = "pageview" | "event";
  * and the utm params, because deriving it at read time would mean carrying the
  * search/social host lists into every breakdown query.
  */
-export type ChannelType =
-  | "direct"
-  | "search"
-  | "social"
-  | "referral"
-  | "campaign";
+export type ChannelType = "direct" | "search" | "social" | "referral" | "campaign";
 
 /**
  * Form factor as the user agent reports it. A guess about the kind of device,
@@ -109,7 +116,12 @@ export const events = pgTable(
     id: id(),
     website_id: text("website_id")
       .notNull()
-      .references(() => websites.id, { onDelete: "cascade" }),
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
     type: text("type").$type<EventType>().notNull().default("pageview"),
     // Only custom events are named; a pageview is identified by its path.
     name: text("name"),
@@ -208,104 +220,108 @@ export const events = pgTable(
   //
   // Keep it in mind before adding an index here: putting any of those three
   // columns into a key or a predicate gives that back up.
-  (t) => [
-    // Every dashboard panel filters website_id then ranges over created_at,
-    // and every pageview metric also filters type so custom events cannot
-    // inflate it. type sits in the middle so that qual is an access-path
-    // boundary rather than a heap-side filter — Postgres 16 has no skip scan,
-    // so a trailing type column would mean reading and discarding every custom
-    // event in the window, nine times per dashboard render.
-    index("events_website_id_type_created_at_idx").on(
-      t.website_id,
-      t.type,
-      t.created_at
-    ),
-    // Sessionization reads the visitor's latest event on every single ingest,
-    // so this index sits on the write path and cannot be allowed to seq-scan.
-    // Descending makes that lookup a one-row backwards walk with no sort.
-    //
-    // `t.created_at.desc()` and not `desc(t.created_at)`: the latter is the
-    // ORDER BY helper and lands in the index as an opaque SQL expression that
-    // drizzle-kit cannot match against pg_index, so every `db:push` would drop
-    // and rebuild the largest index on the hottest table.
-    //
-    // `.nullsFirst()` is not redundant. Drizzle defaults a descending index
-    // column to NULLS LAST, Postgres defaults `ORDER BY x DESC` to NULLS FIRST,
-    // and the planner compares those two literally rather than noticing that
-    // the column is NOT NULL — so the default spelling puts a Sort back on top
-    // of the scan and the lookup this index exists for stops being sortless.
-    index("events_website_id_visitor_id_created_at_idx").on(
-      t.website_id,
-      t.visitor_id,
-      t.created_at.desc().nullsFirst()
-    ),
-    // The duration beacon finds its pageview by token, and unique is what keeps
-    // that UPDATE to one row: the token is client-supplied over an
-    // unauthenticated endpoint, so without it a client can mint N pageviews
-    // sharing a token and rewrite all N with one beacon. The predicate names
-    // `type` as well as `view_token IS NOT NULL` so the implication "has a
-    // token" -> "is a pageview" is held by the database rather than by the
-    // ingest route remembering to null the column on custom events; it also
-    // keeps the index a fraction of the table, and stops a beacon attaching a
-    // duration to a custom event that per-session visit duration would sum.
-    // Neither predicate column is ever updated, so this does not cost HOT.
-    uniqueIndex("events_website_id_view_token_idx")
-      .on(t.website_id, t.view_token)
-      .where(sql`${t.view_token} IS NOT NULL AND ${t.type} = 'pageview'`),
-    // A second view retroactively clears is_a_bounce on every earlier row of
-    // the session, once per ingest, and the bounce rate groups by the same key.
-    //
-    // That UPDATE must carry `AND is_a_bounce AND type = 'pageview'`: only the
-    // session's first pageview can hold the flag, and without the predicate the
-    // statement rewrites every prior row of the session on every view — 1225
-    // row versions for a 50-view session. Do not express it by making this
-    // index partial instead: Postgres counts index predicate columns as
-    // modified-attribute blockers, so putting is_a_bounce in the predicate is
-    // exactly what would turn the bounce clear into a non-HOT update.
-    index("events_website_id_session_id_idx").on(t.website_id, t.session_id),
-    // /collect is unauthenticated, so a client could otherwise post a negative
-    // or absurd duration and skew a site's average permanently. The upper bound
-    // also rejects NaN, which Postgres sorts above every finite value.
-    check(
-      "events_duration_range",
-      sql`${t.duration} IS NULL OR (${t.duration} >= 0 AND ${t.duration} <= 86400000)`
-    ),
-    // The four closed sets below are unions in TypeScript, which is a claim
-    // about the code that writes the column and says nothing about the column.
-    // Every one of them is resolved once at ingest and grouped on at read time,
-    // so an unexpected value would not fail anything: it would quietly stop
-    // being counted anywhere, which is the failure that takes longest to see.
-    check("events_type_valid", sql`${t.type} IN ('pageview', 'event')`),
-    check(
-      "events_channel_valid",
-      sql`${t.channel} IN ('direct', 'search', 'social', 'referral', 'campaign')`
-    ),
-    check(
-      "events_device_valid",
-      sql`${t.device} IS NULL OR ${t.device} IN ('desktop', 'mobile', 'tablet')`
-    ),
-    check(
-      "events_screen_class_valid",
-      sql`${t.screen_class} IS NULL OR ${t.screen_class} IN ('mobile', 'tablet', 'laptop', 'desktop')`
-    ),
-  ]
+  (t) => {
+    return [
+      // Every dashboard panel filters website_id then ranges over created_at,
+      // and every pageview metric also filters type so custom events cannot
+      // inflate it. type sits in the middle so that qual is an access-path
+      // boundary rather than a heap-side filter — Postgres 16 has no skip scan,
+      // so a trailing type column would mean reading and discarding every custom
+      // event in the window, nine times per dashboard render.
+      index("events_website_id_type_created_at_idx").on(t.website_id, t.type, t.created_at),
+      // Sessionization reads the visitor's latest event on every single ingest,
+      // so this index sits on the write path and cannot be allowed to seq-scan.
+      // Descending makes that lookup a one-row backwards walk with no sort.
+      //
+      // `t.created_at.desc()` and not `desc(t.created_at)`: the latter is the
+      // ORDER BY helper and lands in the index as an opaque SQL expression that
+      // drizzle-kit cannot match against pg_index, so every `db:push` would drop
+      // and rebuild the largest index on the hottest table.
+      //
+      // `.nullsFirst()` is not redundant. Drizzle defaults a descending index
+      // column to NULLS LAST, Postgres defaults `ORDER BY x DESC` to NULLS FIRST,
+      // and the planner compares those two literally rather than noticing that
+      // the column is NOT NULL — so the default spelling puts a Sort back on top
+      // of the scan and the lookup this index exists for stops being sortless.
+      index("events_website_id_visitor_id_created_at_idx").on(
+        t.website_id,
+        t.visitor_id,
+        t.created_at.desc().nullsFirst(),
+      ),
+      // The duration beacon finds its pageview by token, and unique is what keeps
+      // that UPDATE to one row: the token is client-supplied over an
+      // unauthenticated endpoint, so without it a client can mint N pageviews
+      // sharing a token and rewrite all N with one beacon. The predicate names
+      // `type` as well as `view_token IS NOT NULL` so the implication "has a
+      // token" -> "is a pageview" is held by the database rather than by the
+      // ingest route remembering to null the column on custom events; it also
+      // keeps the index a fraction of the table, and stops a beacon attaching a
+      // duration to a custom event that per-session visit duration would sum.
+      // Neither predicate column is ever updated, so this does not cost HOT.
+      uniqueIndex("events_website_id_view_token_idx")
+        .on(t.website_id, t.view_token)
+        .where(sql`${t.view_token} IS NOT NULL AND ${t.type} = 'pageview'`),
+      // A second view retroactively clears is_a_bounce on every earlier row of
+      // the session, once per ingest, and the bounce rate groups by the same key.
+      //
+      // That UPDATE must carry `AND is_a_bounce AND type = 'pageview'`: only the
+      // session's first pageview can hold the flag, and without the predicate the
+      // statement rewrites every prior row of the session on every view — 1225
+      // row versions for a 50-view session. Do not express it by making this
+      // index partial instead: Postgres counts index predicate columns as
+      // modified-attribute blockers, so putting is_a_bounce in the predicate is
+      // exactly what would turn the bounce clear into a non-HOT update.
+      index("events_website_id_session_id_idx").on(t.website_id, t.session_id),
+      // /collect is unauthenticated, so a client could otherwise post a negative
+      // or absurd duration and skew a site's average permanently. The upper bound
+      // also rejects NaN, which Postgres sorts above every finite value.
+      check(
+        "events_duration_range",
+        sql`${t.duration} IS NULL OR (${t.duration} >= 0 AND ${t.duration} <= 86400000)`,
+      ),
+      // The four closed sets below are unions in TypeScript, which is a claim
+      // about the code that writes the column and says nothing about the column.
+      // Every one of them is resolved once at ingest and grouped on at read time,
+      // so an unexpected value would not fail anything: it would quietly stop
+      // being counted anywhere, which is the failure that takes longest to see.
+      check("events_type_valid", sql`${t.type} IN ('pageview', 'event')`),
+      check(
+        "events_channel_valid",
+        sql`${t.channel} IN ('direct', 'search', 'social', 'referral', 'campaign')`,
+      ),
+      check(
+        "events_device_valid",
+        sql`${t.device} IS NULL OR ${t.device} IN ('desktop', 'mobile', 'tablet')`,
+      ),
+      check(
+        "events_screen_class_valid",
+        sql`${t.screen_class} IS NULL OR ${t.screen_class} IN ('mobile', 'tablet', 'laptop', 'desktop')`,
+      ),
+    ];
+  },
 );
 
-export const usersRelations = relations(users, ({ many }) => ({
-  websites: many(websites),
-}));
+export const usersRelations = relations(users, ({ many }) => {
+  return {
+    websites: many(websites),
+  };
+});
 
-export const websitesRelations = relations(websites, ({ one, many }) => ({
-  user: one(users, { fields: [websites.user_id], references: [users.id] }),
-  events: many(events),
-}));
+export const websitesRelations = relations(websites, ({ one, many }) => {
+  return {
+    user: one(users, { fields: [websites.user_id], references: [users.id] }),
+    events: many(events),
+  };
+});
 
-export const eventsRelations = relations(events, ({ one }) => ({
-  website: one(websites, {
-    fields: [events.website_id],
-    references: [websites.id],
-  }),
-}));
+export const eventsRelations = relations(events, ({ one }) => {
+  return {
+    website: one(websites, {
+      fields: [events.website_id],
+      references: [websites.id],
+    }),
+  };
+});
 
 export type User = typeof users.$inferSelect;
 export type Website = typeof websites.$inferSelect;

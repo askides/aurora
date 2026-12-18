@@ -9,21 +9,27 @@ import { ROW_CAP } from "../components/panel";
 // asserts on plain DOM.
 afterEach(cleanup);
 
-const row = (element: string, count: number, unique = count) => ({
-  element,
-  count,
-  unique,
-});
+const row = (element: string, count: number, unique = count) => {
+  return {
+    element,
+    count,
+    unique,
+  };
+};
 
-const tab = (rows: ReturnType<typeof row>[]) => ({
-  value: "locales",
-  label: "Language",
-  kind: "locale" as const,
-  unit: "views" as const,
-  rows,
-});
+const tab = (rows: ReturnType<typeof row>[]) => {
+  return {
+    value: "locales",
+    label: "Language",
+    kind: "locale" as const,
+    unit: "views" as const,
+    rows,
+  };
+};
 
-const text = (node: Element | null) => node?.textContent ?? "";
+const text = (node: Element | null) => {
+  return node?.textContent ?? "";
+};
 
 describe("BreakdownPanel", () => {
   it("adds up rows that arrive under the same label", () => {
@@ -45,16 +51,14 @@ describe("BreakdownPanel", () => {
             row("English", 4, 4),
           ]),
         ]}
-      />
+      />,
     );
 
     const rows = screen.getAllByRole("row").slice(1);
     const cells = within(rows[0]).getAllByRole("cell");
 
     expect(rows).toHaveLength(2);
-    expect(text(within(rows[0]).getByRole("rowheader"))).toBe(
-      "Chinese (Simplified)"
-    );
+    expect(text(within(rows[0]).getByRole("rowheader"))).toBe("Chinese (Simplified)");
     expect(text(cells[0])).toBe("13");
     expect(text(cells[1])).toBe("7");
     expect(warn).not.toHaveBeenCalled();
@@ -66,9 +70,7 @@ describe("BreakdownPanel", () => {
     // Seven three-column grids on the dashboard and not one <table> or <th>
     // between them: a screen reader announced "/pricing 500 300" with no way
     // to tell which number was Views and which was Daily visitors.
-    render(
-      <BreakdownPanel title="Pages" tabs={[tab([row("/pricing", 500, 300)])]} />
-    );
+    render(<BreakdownPanel title="Pages" tabs={[tab([row("/pricing", 500, 300)])]} />);
 
     const columns = screen.getAllByRole("columnheader").map(text);
 
@@ -94,7 +96,7 @@ describe("BreakdownPanel", () => {
           { ...tab([row("desktop", 2)]), value: "device", label: "Device" },
           { ...tab([row("Chrome", 2)]), value: "browser", label: "Browser" },
         ]}
-      />
+      />,
     );
 
     expect(screen.getAllByRole("tab")).toHaveLength(2);
@@ -104,21 +106,19 @@ describe("BreakdownPanel", () => {
     // Every breakdown is cut to BREAKDOWN_LIMIT after ordering by count, so
     // "Show all (100)" asserted completeness about the top hundredth of a
     // routine Pages list, with nothing else in the panel saying it was cut.
-    const rows = Array.from({ length: ROW_CAP }, (_, index) =>
-      row(`/page-${index}`, ROW_CAP - index)
-    );
+    const rows = Array.from({ length: ROW_CAP }, (_, index) => {
+      return row(`/page-${index}`, ROW_CAP - index);
+    });
 
     render(<BreakdownPanel title="Pages" tabs={[tab(rows)]} />);
 
-    expect(
-      screen.getByRole("button", { name: `Show top ${ROW_CAP}` })
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: `Show top ${ROW_CAP}` })).toBeTruthy();
   });
 
   it("says the list is all of it when the query did not cut it", () => {
-    const rows = Array.from({ length: 12 }, (_, index) =>
-      row(`/page-${index}`, 12 - index)
-    );
+    const rows = Array.from({ length: 12 }, (_, index) => {
+      return row(`/page-${index}`, 12 - index);
+    });
 
     render(<BreakdownPanel title="Pages" tabs={[tab(rows)]} />);
 
@@ -143,7 +143,7 @@ describe("BreakdownPanel", () => {
             rows: [row("search", 320, 300), row("direct", 210, 200)],
           },
         ]}
-      />
+      />,
     );
 
     const columns = screen.getAllByRole("columnheader").map(text);
@@ -166,13 +166,15 @@ describe("BreakdownPanel", () => {
             rows: [row("search", 3), row("campaign", 2)],
           },
         ]}
-      />
+      />,
     );
 
     const rows = screen.getAllByRole("row").slice(1);
 
     expect(
-      rows.map((node) => text(within(node).getByRole("rowheader")))
+      rows.map((node) => {
+        return text(within(node).getByRole("rowheader"));
+      }),
     ).toEqual(["Search", "Campaign"]);
   });
 
@@ -192,7 +194,7 @@ describe("BreakdownPanel", () => {
             rows: [row("", 9)],
           },
         ]}
-      />
+      />,
     );
 
     expect(text(screen.getAllByRole("rowheader")[0])).toBe("No referrer");
@@ -206,16 +208,14 @@ describe("BreakdownPanel", () => {
         title="Sources"
         hint="Counted once per visit, at the pageview that started it."
         tabs={[tab([row("", 4)])]}
-      />
+      />,
     );
 
-    expect(
-      screen.getByRole("button", { name: "Sources: how this is measured" })
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sources: how this is measured" })).toBeTruthy();
     expect(
       screen.getByRole("button", {
         name: "Language daily visitors: how this is measured",
-      })
+      }),
     ).toBeTruthy();
   });
 
@@ -232,16 +232,16 @@ describe("BreakdownPanel", () => {
           { ...tab([row("email", 3)]), value: "m", label: "Medium" },
           { ...tab([row("spring", 3)]), value: "c", label: "Campaign" },
         ]}
-      />
+      />,
     );
 
     // Every table, not only the visible one: the panels are kept mounted so
     // each list holds its own expanded state, so the buttons in the hidden
     // tabpanels are in the document too and land in the same rotor the moment
     // their tab is opened.
-    const names = [...document.querySelectorAll("[aria-label]")].map((node) =>
-      node.getAttribute("aria-label")
-    );
+    const names = [...document.querySelectorAll("[aria-label]")].map((node) => {
+      return node.getAttribute("aria-label");
+    });
 
     expect(names).toEqual([
       "Source daily visitors: how this is measured",
@@ -263,12 +263,13 @@ describe("BreakdownPanel", () => {
           { ...tab([row("newsletter", 3)]), value: "s", label: "Source" },
           { ...tab([row("email", 3)]), value: "m", label: "Medium" },
         ]}
-      />
+      />,
     );
 
-    expect([...document.querySelectorAll("table > caption")].map(text)).toEqual(
-      ["Campaigns: Source", "Campaigns: Medium"]
-    );
+    expect([...document.querySelectorAll("table > caption")].map(text)).toEqual([
+      "Campaigns: Source",
+      "Campaigns: Medium",
+    ]);
   });
 
   it("does not say a single-dimension panel's name twice", () => {
@@ -276,11 +277,9 @@ describe("BreakdownPanel", () => {
       <BreakdownPanel
         title="Pages"
         tabs={[{ ...tab([row("/a", 1)]), value: "pages", label: "Pages" }]}
-      />
+      />,
     );
 
-    expect([...document.querySelectorAll("table > caption")].map(text)).toEqual(
-      ["Pages"]
-    );
+    expect([...document.querySelectorAll("table > caption")].map(text)).toEqual(["Pages"]);
   });
 });

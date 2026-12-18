@@ -1,11 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import {
-  AppSidebar,
-  type SidebarUser,
-  type SidebarWebsite,
-} from "~/shell/app-sidebar";
-import {
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbLink,
@@ -13,11 +8,8 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "~/shared/ui/breadcrumb";
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "~/shared/ui/sidebar";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "~/shared/ui/sidebar";
+import { AppSidebar, type SidebarUser, type SidebarWebsite } from "~/shell/app-sidebar";
 
 const SIDEBAR_STORAGE_KEY = "aurora-sidebar";
 
@@ -57,14 +49,15 @@ function buildCrumbs(pathname: string, websites: SidebarWebsite[]): Crumb[] {
     return [...crumbs, { label: "Add website" }];
   }
 
-  const website = websites.find((candidate) => candidate.id === second);
+  const website = websites.find((candidate) => {
+    return candidate.id === second;
+  });
+
   const label = website?.name ?? "Website";
 
   // Only link the site once it isn't the destination of that link itself.
   crumbs.push(
-    third && third !== "analytics"
-      ? { label, to: `/websites/${second}/analytics` }
-      : { label }
+    third && third !== "analytics" ? { label, to: `/websites/${second}/analytics` } : { label },
   );
 
   if (third) {
@@ -88,14 +81,9 @@ function ShellBreadcrumb({ websites }: { websites: SidebarWebsite[] }) {
             <Fragment key={`${crumb.to ?? ""}-${crumb.label}`}>
               <BreadcrumbItem className="min-w-0">
                 {isLast ? (
-                  <BreadcrumbPage className="truncate">
-                    {crumb.label}
-                  </BreadcrumbPage>
+                  <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
                 ) : crumb.to ? (
-                  <BreadcrumbLink
-                    className="truncate"
-                    render={<Link to={crumb.to} />}
-                  >
+                  <BreadcrumbLink className="truncate" render={<Link to={crumb.to} />}>
                     {crumb.label}
                   </BreadcrumbLink>
                 ) : (

@@ -1,5 +1,5 @@
-import { send } from "../transport";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { send } from "../transport";
 
 const payload = { wid: "w", vid: "v", duration: 10 };
 
@@ -10,7 +10,10 @@ afterEach(() => {
 
 describe("send", () => {
   it("posts the json body through sendBeacon and reads nothing back", () => {
-    const sendBeacon = vi.fn(() => true);
+    const sendBeacon = vi.fn(() => {
+      return true;
+    });
+
     const fetch = vi.fn();
 
     vi.stubGlobal("navigator", { sendBeacon });
@@ -20,15 +23,21 @@ describe("send", () => {
 
     expect(sendBeacon).toHaveBeenCalledWith(
       "https://a.test/collect/duration",
-      JSON.stringify(payload)
+      JSON.stringify(payload),
     );
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it("falls back to a keepalive fetch when the beacon queue refuses", () => {
-    const fetch = vi.fn(() => Promise.resolve());
+    const fetch = vi.fn(() => {
+      return Promise.resolve();
+    });
 
-    vi.stubGlobal("navigator", { sendBeacon: () => false });
+    vi.stubGlobal("navigator", {
+      sendBeacon: () => {
+        return false;
+      },
+    });
     vi.stubGlobal("fetch", fetch);
 
     send("https://a.test/collect", payload);
@@ -53,7 +62,9 @@ describe("send", () => {
   });
 
   it("falls back when sendBeacon is absent or throws", () => {
-    const fetch = vi.fn(() => Promise.resolve());
+    const fetch = vi.fn(() => {
+      return Promise.resolve();
+    });
 
     vi.stubGlobal("navigator", {});
     vi.stubGlobal("fetch", fetch);
@@ -74,8 +85,14 @@ describe("send", () => {
   it("attaches a handler to the fetch so a failure stays quiet", () => {
     const promise = { catch: vi.fn() };
 
-    vi.stubGlobal("navigator", { sendBeacon: () => false });
-    vi.stubGlobal("fetch", () => promise);
+    vi.stubGlobal("navigator", {
+      sendBeacon: () => {
+        return false;
+      },
+    });
+    vi.stubGlobal("fetch", () => {
+      return promise;
+    });
 
     send("https://a.test/collect", payload);
 
@@ -86,6 +103,8 @@ describe("send", () => {
     vi.stubGlobal("navigator", {});
     vi.stubGlobal("fetch", undefined);
 
-    expect(() => send("https://a.test/collect", payload)).not.toThrow();
+    expect(() => {
+      return send("https://a.test/collect", payload);
+    }).not.toThrow();
   });
 });

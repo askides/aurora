@@ -8,8 +8,14 @@ const IDLE_MS = 120_000;
 
 const clock = { now: 0 };
 
-const build = (options: { maxKeys?: number } = {}) =>
-  new RateLimiter({ ...options, now: () => clock.now });
+const build = (options: { maxKeys?: number } = {}) => {
+  return new RateLimiter({
+    ...options,
+    now: () => {
+      return clock.now;
+    },
+  });
+};
 
 const drain = (bucket: RateLimiter, key: string) => {
   for (let index = 0; index < BURST; index += 1) {
@@ -121,7 +127,9 @@ describe("RateLimiter", () => {
     const bucket = new RateLimiter({
       ratePerMinute: 60,
       burst: 2,
-      now: () => clock.now,
+      now: () => {
+        return clock.now;
+      },
     });
 
     expect(bucket.take("k").allowed).toBe(true);

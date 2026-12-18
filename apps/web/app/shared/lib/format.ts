@@ -193,9 +193,7 @@ export function formatBucket(iso: string, unit: "hour" | "day") {
 
   return new Intl.DateTimeFormat(LOCALE, {
     timeZone: "UTC",
-    ...(unit === "hour"
-      ? { hour: "numeric", hour12: true }
-      : { month: "short", day: "numeric" }),
+    ...(unit === "hour" ? { hour: "numeric", hour12: true } : { month: "short", day: "numeric" }),
   }).format(date);
 }
 
@@ -252,6 +250,7 @@ export function formatDateRange(from: number, to: number, tz: string) {
     timeZone: tz,
     year: "numeric",
   });
+
   const sameYear = year.format(from) === year.format(last);
 
   const day = new Intl.DateTimeFormat(LOCALE, {
@@ -345,9 +344,9 @@ export function countryFlag(code: string) {
   }
 
   return String.fromCodePoint(
-    ...[...code.toUpperCase()].map(
-      (letter) => 0x1f1e6 + letter.charCodeAt(0) - 65
-    )
+    ...[...code.toUpperCase()].map((letter) => {
+      return 0x1f1e6 + letter.charCodeAt(0) - 65;
+    }),
   );
 }
 
@@ -366,10 +365,7 @@ const currencies = new Map<string, Intl.NumberFormat | null>();
 export function formatMoney(total: number, currency: string) {
   if (!currencies.has(currency)) {
     try {
-      currencies.set(
-        currency,
-        new Intl.NumberFormat(LOCALE, { style: "currency", currency })
-      );
+      currencies.set(currency, new Intl.NumberFormat(LOCALE, { style: "currency", currency }));
     } catch {
       currencies.set(currency, null);
     }
@@ -392,7 +388,9 @@ export function initials(value: string, max = 2) {
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, max)
-    .map((word) => word.charAt(0))
+    .map((word) => {
+      return word.charAt(0);
+    })
     .join("")
     .toUpperCase();
 }

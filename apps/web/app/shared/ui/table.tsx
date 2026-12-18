@@ -1,15 +1,11 @@
 "use client";
 
 import * as React from "react";
-
 import { cn } from "~/shared/lib/utils";
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <div
-      data-slot="table-container"
-      className="relative w-full overflow-x-auto"
-    >
+    <div data-slot="table-container" className="relative w-full overflow-x-auto">
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}
@@ -32,7 +28,7 @@ function TableHeader({
         // heavy rule under them.
         "bg-muted/40 [&_tr]:border-b [&_tr]:border-border",
         sticky && "sticky top-0 z-10",
-        className
+        className,
       )}
       {...props}
     />
@@ -55,7 +51,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
       data-slot="table-footer"
       className={cn(
         "border-t border-border bg-muted/40 font-medium [&>tr]:last:border-b-0",
-        className
+        className,
       )}
       {...props}
     />
@@ -68,7 +64,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
       data-slot="table-row"
       className={cn(
         "border-b border-border/60 transition-colors last:border-0 hover:bg-muted/40 has-aria-expanded:bg-muted/40 data-[state=selected]:bg-muted",
-        className
+        className,
       )}
       {...props}
     />
@@ -86,7 +82,7 @@ function TableHead({
       className={cn(
         "h-9 px-4 text-left align-middle text-eyebrow text-muted-foreground [&:has([role=checkbox])]:pr-0",
         numeric && "num text-right",
-        className
+        className,
       )}
       {...props}
     />
@@ -107,17 +103,14 @@ function TableCell({
       className={cn(
         "px-4 py-3 align-middle text-sm whitespace-nowrap [&:has([role=checkbox])]:pr-0",
         numeric && "num text-right",
-        className
+        className,
       )}
       {...props}
     />
   );
 }
 
-function TableCaption({
-  className,
-  ...props
-}: React.ComponentProps<"caption">) {
+function TableCaption({ className, ...props }: React.ComponentProps<"caption">) {
   return (
     <caption
       data-slot="table-caption"
@@ -127,13 +120,4 @@ function TableCaption({
   );
 }
 
-export {
-  Table,
-  TableHeader,
-  TableBody,
-  TableFooter,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableCaption,
-};
+export { Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption };

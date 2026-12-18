@@ -1,3 +1,4 @@
+import { and, eq, sql } from "drizzle-orm";
 import { events } from "~/db/schema";
 import {
   corsJson,
@@ -6,12 +7,11 @@ import {
   preflight,
   serverError,
 } from "~/modules/ingest/cors.server";
-import { getWebsite } from "~/modules/websites/queries.server";
-import { db } from "~/shared/lib/db.server";
+import { durationSchema, readPayload } from "~/modules/ingest/payload.server";
 import { rateLimit } from "~/modules/ingest/ratelimit.server";
 import { clientKey } from "~/modules/ingest/visitor.server";
-import { and, eq, sql } from "drizzle-orm";
-import { durationSchema, readPayload } from "~/modules/ingest/payload.server";
+import { getWebsite } from "~/modules/websites/queries.server";
+import { db } from "~/shared/lib/db.server";
 import type { Route } from "./+types/collect.duration";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -41,10 +41,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (!limit.allowed) {
     const response = corsJson({ message: "Too many requests" }, 429, origin);
 
-    response.headers.set(
-      "Retry-After",
-      String(Math.ceil(limit.retryAfterMs / 1000))
-    );
+    response.headers.set("Retry-After", String(Math.ceil(limit.retryAfterMs / 1000)));
 
     return response;
   }
@@ -101,8 +98,8 @@ export async function action({ request }: Route.ActionArgs) {
         and(
           eq(events.website_id, website.id),
           eq(events.view_token, vid),
-          eq(events.type, "pageview")
-        )
+          eq(events.type, "pageview"),
+        ),
       );
   } catch (error) {
     // Same discipline as /collect: an uncaught error here leaves the route

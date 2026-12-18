@@ -2,6 +2,9 @@ import { ArrowUpRightIcon, CopyIcon, Settings2Icon } from "lucide-react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { AnalyticsDashboard } from "~/modules/analytics/components/dashboard";
+import { loadDashboard } from "~/modules/analytics/loader.server";
+import { requireUser } from "~/modules/auth/session.server";
+import { requireWebsiteOwner } from "~/modules/auth/website-access.server";
 import {
   Page,
   PageActions,
@@ -11,12 +14,11 @@ import {
   PageTitle,
 } from "~/shared/components/page-header";
 import { Button } from "~/shared/ui/button";
-import { loadDashboard } from "~/modules/analytics/loader.server";
-import { requireUser } from "~/modules/auth/session.server";
-import { requireWebsiteOwner } from "~/modules/auth/website-access.server";
 import type { Route } from "./+types/analytics";
 
-export const meta = () => [{ title: "Dashboard — Aurora" }];
+export const meta = () => {
+  return [{ title: "Dashboard — Aurora" }];
+};
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await requireUser(request);
@@ -73,10 +75,7 @@ export default function Analytics({ loaderData }: Route.ComponentProps) {
         </PageHeading>
 
         <PageActions>
-          <Button
-            variant="outline"
-            render={<Link to={`/websites/${website.id}/edit`} />}
-          >
+          <Button variant="outline" render={<Link to={`/websites/${website.id}/edit`} />}>
             <Settings2Icon />
             Settings
           </Button>

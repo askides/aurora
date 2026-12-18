@@ -21,30 +21,6 @@ import { useMemo, useState } from "react";
 import type { ChannelType } from "~/db/schema";
 import { MetricHint } from "~/shared/components/metric-hint";
 import {
-  COLLAPSED_ROWS,
-  expandLabel,
-  PanelCaption,
-  PanelColumns,
-  ROW_CAP,
-  TruncationNote,
-} from "./panel";
-import { Button } from "~/shared/ui/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "~/shared/ui/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "~/shared/ui/empty";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/shared/ui/tabs";
-import {
   countryFlag,
   formatChannel,
   formatCompactNumber,
@@ -52,7 +28,19 @@ import {
   formatNumber,
   formatReferrer,
 } from "~/shared/lib/format";
+import { Button } from "~/shared/ui/button";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "~/shared/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "~/shared/ui/empty";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/shared/ui/tabs";
 import type { Breakdown, BreakdownRow, BreakdownUnit } from "../types";
+import {
+  COLLAPSED_ROWS,
+  expandLabel,
+  PanelCaption,
+  PanelColumns,
+  ROW_CAP,
+  TruncationNote,
+} from "./panel";
 
 /**
  * Closed on purpose, and `KIND_ICON` below is keyed by it: a dimension wired
@@ -89,16 +77,9 @@ export type BreakdownTab = {
   kind: BreakdownKind;
 } & Breakdown;
 
-const EMPTY_HINT =
-  "Try a wider range, or check that the tracking snippet is installed.";
+const EMPTY_HINT = "Try a wider range, or check that the tracking snippet is installed.";
 
-const MOBILE_OS = new Set([
-  "android",
-  "ios",
-  "ipados",
-  "harmonyos",
-  "windows phone",
-]);
+const MOBILE_OS = new Set(["android", "ios", "ipados", "harmonyos", "windows phone"]);
 
 const KIND_ICON: Record<BreakdownKind, LucideIcon> = {
   page: FileText,
@@ -234,9 +215,9 @@ function mergeRows(rows: BreakdownRow[]) {
   // The rule guards against mutating a caller's array; this one was built on
   // the line above and nothing else can see it. toSorted would need lib: es2023.
   // oxlint-disable-next-line unicorn/no-array-sort
-  return [...merged.values()].sort(
-    (a, b) => b.count - a.count || a.element.localeCompare(b.element)
-  );
+  return [...merged.values()].sort((a, b) => {
+    return b.count - a.count || a.element.localeCompare(b.element);
+  });
 }
 
 function BreakdownRowItem({
@@ -286,10 +267,7 @@ function BreakdownRowItem({
         />
         <span className="relative flex items-center gap-2">
           {flag ? (
-            <span
-              aria-hidden
-              className="w-3.5 shrink-0 text-center text-xs leading-none"
-            >
+            <span aria-hidden className="w-3.5 shrink-0 text-center text-xs leading-none">
               {flag}
             </span>
           ) : (
@@ -300,14 +278,11 @@ function BreakdownRowItem({
           </span>
         </span>
       </th>
-      <td
-        className="num relative h-8 px-2 text-right"
-        title={formatNumber(row.count)}
-      >
+      <td className="relative h-8 px-2 text-right num" title={formatNumber(row.count)}>
         {formatCompactNumber(row.count)}
       </td>
       <td
-        className="num relative h-8 px-2 text-right text-muted-foreground"
+        className="relative h-8 px-2 text-right num text-muted-foreground"
         title={formatNumber(row.unique)}
       >
         {formatCompactNumber(row.unique)}
@@ -318,7 +293,11 @@ function BreakdownRowItem({
 
 function BreakdownList({ tab, title }: { tab: BreakdownTab; title: string }) {
   const [expanded, setExpanded] = useState(false);
-  const sorted = useMemo(() => mergeRows(tab.rows), [tab.rows]);
+
+  const sorted = useMemo(() => {
+    return mergeRows(tab.rows);
+  }, [tab.rows]);
+
   const unit = UNIT_LABEL[tab.unit];
   // The card's title plus the tab's, except where a single-dimension panel
   // would otherwise say the same word twice ("Pages: Pages").
@@ -359,28 +338,27 @@ function BreakdownList({ tab, title }: { tab: BreakdownTab; title: string }) {
           <PanelCaption>{name}</PanelCaption>
           <PanelColumns label={tab.label} count={unit.column} />
           <tbody>
-            {visible.map((row) => (
-              <BreakdownRowItem
-                key={row.element}
-                row={row}
-                kind={tab.kind}
-                maxCount={maxCount}
-              />
-            ))}
+            {visible.map((row) => {
+              return (
+                <BreakdownRowItem key={row.element} row={row} kind={tab.kind} maxCount={maxCount} />
+              );
+            })}
           </tbody>
         </table>
       </div>
 
-      {expanded && capped && (
-        <TruncationNote count={sorted.length} by={unit.noun} />
-      )}
+      {expanded && capped && <TruncationNote count={sorted.length} by={unit.noun} />}
 
       {sorted.length > COLLAPSED_ROWS && (
         <Button
           variant="ghost"
           size="sm"
           className="mt-1 w-full"
-          onClick={() => setExpanded((previous) => !previous)}
+          onClick={() => {
+            return setExpanded((previous) => {
+              return !previous;
+            });
+          }}
         >
           {expanded ? "Show less" : expandLabel(sorted.length, capped)}
         </Button>
@@ -435,23 +413,27 @@ export function BreakdownPanel({
           {header}
           <CardAction className="row-span-1 self-center max-sm:col-start-1 max-sm:row-start-2 max-sm:justify-self-start">
             <TabsList variant="line" className="[--tab-underline-offset:-12px]">
-              {tabs.map((tab) => (
-                <TabsTrigger key={tab.value} value={tab.value}>
-                  {tab.label}
-                </TabsTrigger>
-              ))}
+              {tabs.map((tab) => {
+                return (
+                  <TabsTrigger key={tab.value} value={tab.value}>
+                    {tab.label}
+                  </TabsTrigger>
+                );
+              })}
             </TabsList>
           </CardAction>
         </CardHeader>
 
-        {tabs.map((tab) => (
-          // Kept mounted so each list holds its own expanded state across switches.
-          <TabsContent key={tab.value} value={tab.value} keepMounted>
-            <CardContent className="flex h-full flex-col px-2">
-              <BreakdownList tab={tab} title={title} />
-            </CardContent>
-          </TabsContent>
-        ))}
+        {tabs.map((tab) => {
+          return (
+            // Kept mounted so each list holds its own expanded state across switches.
+            <TabsContent key={tab.value} value={tab.value} keepMounted>
+              <CardContent className="flex h-full flex-col px-2">
+                <BreakdownList tab={tab} title={title} />
+              </CardContent>
+            </TabsContent>
+          );
+        })}
       </Tabs>
     </Card>
   );

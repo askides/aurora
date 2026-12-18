@@ -36,7 +36,9 @@ const baseUi = [
   "toggle-group",
   "tooltip",
   "use-render",
-].map((entry) => `@base-ui/react/${entry}`);
+].map((entry) => {
+  return `@base-ui/react/${entry}`;
+});
 
 export default defineConfig({
   plugins: [tailwindcss(), reactRouter()],

@@ -26,7 +26,7 @@ function resolveSalt() {
 
   if (process.env.NODE_ENV === "production") {
     throw new Error(
-      "AURORA_SALT is required in production: without it visitor ids would be derivable by anyone."
+      "AURORA_SALT is required in production: without it visitor ids would be derivable by anyone.",
     );
   }
 
@@ -69,7 +69,7 @@ const CONFIGURED_HEADER = process.env.AURORA_IP_HEADER?.trim().toLowerCase();
  */
 if (!CONFIGURED_HEADER && process.env.NODE_ENV === "production") {
   console.warn(
-    "aurora: AURORA_IP_HEADER is not set. Visitor identity and rate limiting fall back to guessing among cf-connecting-ip, x-real-ip and x-forwarded-for — all of which any client can set. If this process is not behind a proxy that overwrites one of them, set AURORA_IP_HEADER to that header, or treat the visitor, session and bounce figures as forgeable."
+    "aurora: AURORA_IP_HEADER is not set. Visitor identity and rate limiting fall back to guessing among cf-connecting-ip, x-real-ip and x-forwarded-for — all of which any client can set. If this process is not behind a proxy that overwrites one of them, set AURORA_IP_HEADER to that header, or treat the visitor, session and bounce figures as forgeable.",
   );
 }
 
@@ -168,11 +168,7 @@ export function clientKey(headers: Headers): string {
  * past collision range for a day of one site's traffic and shorter than the
  * full digest the index would otherwise carry.
  */
-export function visitorId(
-  headers: Headers,
-  websiteId: string,
-  at: Date = new Date()
-): string {
+export function visitorId(headers: Headers, websiteId: string, at: Date = new Date()): string {
   const message = [
     at.toISOString().slice(0, 10),
     websiteId,
@@ -180,8 +176,5 @@ export function visitorId(
     headers.get("user-agent") ?? "",
   ].join(":");
 
-  return createHmac("sha256", salt)
-    .update(message)
-    .digest("base64url")
-    .slice(0, 22);
+  return createHmac("sha256", salt).update(message).digest("base64url").slice(0, 22);
 }

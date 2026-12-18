@@ -1,7 +1,4 @@
-import {
-  DAILY_VISITORS_HINT,
-  MetricHint,
-} from "~/shared/components/metric-hint";
+import { DAILY_VISITORS_HINT, MetricHint } from "~/shared/components/metric-hint";
 
 /**
  * The parts every panel on the dashboard is built out of.
@@ -74,13 +71,7 @@ export const BAR_BASIS_HINT =
  * Source, Medium, Term, Goal…) and no two tables on the dashboard share one, so
  * naming the trigger after it is enough to tell all fourteen apart.
  */
-export function PanelColumns({
-  label,
-  count,
-}: {
-  label: string;
-  count: string;
-}) {
+export function PanelColumns({ label, count }: { label: string; count: string }) {
   return (
     <thead className="text-eyebrow text-muted-foreground">
       <tr>
@@ -97,9 +88,7 @@ export function PanelColumns({
               label. */}
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             Daily visitors
-            <MetricHint about={`${label} daily visitors`}>
-              {DAILY_VISITORS_HINT}
-            </MetricHint>
+            <MetricHint about={`${label} daily visitors`}>{DAILY_VISITORS_HINT}</MetricHint>
           </span>
         </th>
       </tr>

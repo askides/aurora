@@ -2,7 +2,9 @@ import { Link } from "react-router";
 import { Logo } from "~/shared/components/logo";
 import { Button } from "~/shared/ui/button";
 
-export const meta = () => [{ title: "Not found — Aurora" }];
+export const meta = () => {
+  return [{ title: "Not found — Aurora" }];
+};
 
 export async function loader() {
   throw new Response("Not found", { status: 404 });
@@ -18,9 +20,7 @@ export default function NotFound() {
         </div>
 
         <div className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Page not found
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Page not found</h1>
           <p className="text-sm text-muted-foreground">
             This page doesn&apos;t exist, or it moved somewhere else.
           </p>

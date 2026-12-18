@@ -1,26 +1,20 @@
 import { CircleAlertIcon } from "lucide-react";
 import { Form, Link, redirect, useNavigation } from "react-router";
-import { AuthAside, AuthHeading, AuthLayout } from "~/shell/auth-layout";
+import { z } from "zod";
+import { createUser, getUserByEmail } from "~/modules/auth/queries.server";
+import { createUserSession, getCurrentUser } from "~/modules/auth/session.server";
+import { isUniqueViolation } from "~/shared/lib/pg-errors.server";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "~/shared/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import { Spinner } from "~/shared/ui/spinner";
-import { createUser, getUserByEmail } from "~/modules/auth/queries.server";
-import {
-  createUserSession,
-  getCurrentUser,
-} from "~/modules/auth/session.server";
-import { isUniqueViolation } from "~/shared/lib/pg-errors.server";
-import { z } from "zod";
+import { AuthAside, AuthHeading, AuthLayout } from "~/shell/auth-layout";
 import type { Route } from "./+types/signup";
 
-export const meta = () => [{ title: "Sign up — Aurora" }];
+export const meta = () => {
+  return [{ title: "Sign up — Aurora" }];
+};
 
 /**
  * Registration is open. This replaced /setup, which was gated to the first
@@ -40,11 +34,7 @@ export const signupSchema = z.object({
    * cannot sign in to the account they just made. `/signin` lowercases its
    * lookup for the same reason.
    */
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .pipe(z.email("Enter a valid email address")),
+  email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address")),
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
@@ -159,9 +149,7 @@ export default function SignUp({ actionData }: Route.ComponentProps) {
                 className="h-9"
                 required
               />
-              <FieldDescription className="text-xs">
-                Used as your username.
-              </FieldDescription>
+              <FieldDescription className="text-xs">Used as your username.</FieldDescription>
             </Field>
 
             <Field>
@@ -174,9 +162,7 @@ export default function SignUp({ actionData }: Route.ComponentProps) {
                 className="h-9"
                 required
               />
-              <FieldDescription className="text-xs">
-                At least 8 characters.
-              </FieldDescription>
+              <FieldDescription className="text-xs">At least 8 characters.</FieldDescription>
             </Field>
 
             <Field>
@@ -191,12 +177,7 @@ export default function SignUp({ actionData }: Route.ComponentProps) {
               />
             </Field>
 
-            <Button
-              type="submit"
-              size="lg"
-              className="w-full"
-              disabled={isSubmitting}
-            >
+            <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? (
                 <>
                   <Spinner />

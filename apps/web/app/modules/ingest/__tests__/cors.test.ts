@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  corsHeaders,
-  corsJson,
-  corsNoContent,
-  originAllowed,
-  preflight,
-} from "../cors.server";
+import { corsHeaders, corsJson, corsNoContent, originAllowed, preflight } from "../cors.server";
 
 const SITE = "https://example.com";
 
@@ -54,11 +48,7 @@ describe("originAllowed", () => {
   });
 
   it("allows a local development origin outside production only", () => {
-    for (const origin of [
-      "http://localhost:5173",
-      "http://127.0.0.1:3000",
-      "http://[::1]:5173",
-    ]) {
+    for (const origin of ["http://localhost:5173", "http://127.0.0.1:3000", "http://[::1]:5173"]) {
       expect(originAllowed(origin, SITE)).toBe(true);
     }
 
@@ -108,7 +98,7 @@ describe("corsHeaders", () => {
 
   it("asks for the client hints the ua columns are built from", () => {
     expect(corsHeaders(SITE)["Accept-CH"]).toBe(
-      "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+      "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version, Sec-CH-UA-Mobile, Sec-CH-UA-Model",
     );
   });
 });
@@ -120,9 +110,7 @@ describe("responses", () => {
     expect(response.status).toBe(204);
     expect(await response.text()).toBe("");
     expect(response.headers.get("access-control-allow-origin")).toBe(SITE);
-    expect(response.headers.get("access-control-allow-methods")).toBe(
-      "POST,OPTIONS"
-    );
+    expect(response.headers.get("access-control-allow-methods")).toBe("POST,OPTIONS");
   });
 
   it("answers success with no body at all", async () => {

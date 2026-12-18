@@ -8,7 +8,9 @@ import {
   screenClass,
 } from "../ua.server";
 
-const headers = (init: Record<string, string>) => new Headers(init);
+const headers = (init: Record<string, string>) => {
+  return new Headers(init);
+};
 
 const CHROME_MAC =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36";
@@ -25,8 +27,7 @@ const CHROME_ANDROID =
   "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Mobile Safari/537.36";
 
 /** What Chrome 139 sends unasked on a secure cross-origin subresource. */
-const CHROME_BRANDS =
-  '"Not;A=Brand";v="99", "Google Chrome";v="139", "Chromium";v="139"';
+const CHROME_BRANDS = '"Not;A=Brand";v="99", "Google Chrome";v="139", "Chromium";v="139"';
 
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1";
@@ -37,8 +38,7 @@ const IPAD =
 const SMART_TV =
   "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) 76.0.3809.146 Safari/537.36";
 
-const GOOGLEBOT =
-  "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+const GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
 
 describe("ACCEPT_CH", () => {
   it("asks for every hint something in this file reads", () => {
@@ -61,9 +61,8 @@ describe("parseClientHints", () => {
   it("picks the branded browser out of the list", () => {
     const chrome = parseClientHints(
       headers({
-        "sec-ch-ua":
-          '"Not)A;Brand";v="8", "Chromium";v="139", "Google Chrome";v="139"',
-      })
+        "sec-ch-ua": '"Not)A;Brand";v="8", "Chromium";v="139", "Google Chrome";v="139"',
+      }),
     );
 
     expect(chrome).toMatchObject({
@@ -76,8 +75,9 @@ describe("parseClientHints", () => {
   });
 
   it("spells a browser the way the user agent string does", () => {
-    const brand = (value: string) =>
-      parseClientHints(headers({ "sec-ch-ua": value })).browser;
+    const brand = (value: string) => {
+      return parseClientHints(headers({ "sec-ch-ua": value })).browser;
+    };
 
     expect(brand('"Google Chrome";v="139", "Chromium";v="139"')).toBe("Chrome");
     expect(brand('"Microsoft Edge";v="139", "Chromium";v="139"')).toBe("Edge");
@@ -96,9 +96,7 @@ describe("parseClientHints", () => {
     ];
 
     for (const value of spellings) {
-      expect(parseClientHints(headers({ "sec-ch-ua": value })).browser).toBe(
-        "Edge"
-      );
+      expect(parseClientHints(headers({ "sec-ch-ua": value })).browser).toBe("Edge");
     }
   });
 
@@ -108,36 +106,33 @@ describe("parseClientHints", () => {
     expect(
       parseClientHints(
         headers({
-          "sec-ch-ua":
-            '"Opera";v="119", "Chromium";v="133", "Not(A:Brand";v="24"',
-        })
-      )
+          "sec-ch-ua": '"Opera";v="119", "Chromium";v="133", "Not(A:Brand";v="24"',
+        }),
+      ),
     ).toMatchObject({ browser: "Opera", browser_version: "119" });
   });
 
   it("falls back to Chromium when that is all the browser claims", () => {
     expect(
-      parseClientHints(
-        headers({ "sec-ch-ua": '"Chromium";v="139", "Not_A Brand";v="24"' })
-      ).browser
+      parseClientHints(headers({ "sec-ch-ua": '"Chromium";v="139", "Not_A Brand";v="24"' }))
+        .browser,
     ).toBe("Chromium");
   });
 
   it("says nothing when the list is only GREASE, or absent", () => {
-    expect(
-      parseClientHints(headers({ "sec-ch-ua": '"Not_A Brand";v="24"' }))
-    ).toEqual({});
+    expect(parseClientHints(headers({ "sec-ch-ua": '"Not_A Brand";v="24"' }))).toEqual({});
     expect(parseClientHints(new Headers())).toEqual({});
   });
 
   it("maps the Windows platform version to the release it means", () => {
-    const windows = (version: string) =>
-      parseClientHints(
+    const windows = (version: string) => {
+      return parseClientHints(
         headers({
           "sec-ch-ua-platform": '"Windows"',
           "sec-ch-ua-platform-version": version,
-        })
+        }),
       );
+    };
 
     expect(windows('"15.0.0"')).toMatchObject({
       os: "Windows",
@@ -159,39 +154,33 @@ describe("parseClientHints", () => {
         headers({
           "sec-ch-ua-platform": '"macOS"',
           "sec-ch-ua-platform-version": '"15.3.1"',
-        })
-      )
+        }),
+      ),
     ).toMatchObject({ os: "macOS", os_version: "15" });
   });
 
   it("keeps the platform when its version was never requested", () => {
-    expect(
-      parseClientHints(headers({ "sec-ch-ua-platform": '"macOS"' }))
-    ).toMatchObject({ os: "macOS", os_version: null });
+    expect(parseClientHints(headers({ "sec-ch-ua-platform": '"macOS"' }))).toMatchObject({
+      os: "macOS",
+      os_version: null,
+    });
   });
 
   it("ignores the Unknown platform", () => {
-    expect(
-      parseClientHints(headers({ "sec-ch-ua-platform": '"Unknown"' })).os
-    ).toBeUndefined();
+    expect(parseClientHints(headers({ "sec-ch-ua-platform": '"Unknown"' })).os).toBeUndefined();
   });
 
   it("reads the form factor from mobile, platform and model together", () => {
-    const device = (init: Record<string, string>) =>
-      parseClientHints(headers(init)).device;
+    const device = (init: Record<string, string>) => {
+      return parseClientHints(headers(init)).device;
+    };
 
     expect(device({ "sec-ch-ua-mobile": "?1" })).toBe("mobile");
-    expect(
-      device({ "sec-ch-ua-mobile": "?0", "sec-ch-ua-platform": '"Windows"' })
-    ).toBe("desktop");
+    expect(device({ "sec-ch-ua-mobile": "?0", "sec-ch-ua-platform": '"Windows"' })).toBe("desktop");
     // Chrome reports ?0 on Android tablets, and a model is only ever sent by a
     // device that has one.
-    expect(
-      device({ "sec-ch-ua-mobile": "?0", "sec-ch-ua-platform": '"Android"' })
-    ).toBe("tablet");
-    expect(
-      device({ "sec-ch-ua-mobile": "?0", "sec-ch-ua-model": '"SM-X200"' })
-    ).toBe("tablet");
+    expect(device({ "sec-ch-ua-mobile": "?0", "sec-ch-ua-platform": '"Android"' })).toBe("tablet");
+    expect(device({ "sec-ch-ua-mobile": "?0", "sec-ch-ua-model": '"SM-X200"' })).toBe("tablet");
     expect(device({ "sec-ch-ua-platform": '"Windows"' })).toBeUndefined();
   });
 });
@@ -220,7 +209,7 @@ describe("parseUserAgentString", () => {
 
   it("keeps a name whose version it could not find", () => {
     const macOS = parseUserAgentString(
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/537.36 (KHTML, like Gecko) Chrome Safari/537.36"
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/537.36 (KHTML, like Gecko) Chrome Safari/537.36",
     );
 
     expect(macOS.os).toBe("macOS");
@@ -252,13 +241,12 @@ describe("parseUserAgent", () => {
       parseUserAgent(
         headers({
           "user-agent": CHROME_MAC,
-          "sec-ch-ua":
-            '"Opera";v="119", "Chromium";v="133", "Not(A:Brand";v="24"',
+          "sec-ch-ua": '"Opera";v="119", "Chromium";v="133", "Not(A:Brand";v="24"',
           "sec-ch-ua-mobile": "?0",
           "sec-ch-ua-platform": '"Windows"',
           "sec-ch-ua-platform-version": '"15.0.0"',
-        })
-      )
+        }),
+      ),
     ).toEqual({
       browser: "Opera",
       browser_version: "119",
@@ -273,7 +261,7 @@ describe("parseUserAgent", () => {
       headers({
         "user-agent": CHROME_MAC,
         "sec-ch-ua": '"Opera";v=""',
-      })
+      }),
     );
 
     expect(mixed.browser).toBe("Opera");
@@ -284,9 +272,7 @@ describe("parseUserAgent", () => {
 
   it("falls back per dimension, not all or nothing", () => {
     expect(
-      parseUserAgent(
-        headers({ "user-agent": IPHONE, "sec-ch-ua-platform": '"iOS"' })
-      )
+      parseUserAgent(headers({ "user-agent": IPHONE, "sec-ch-ua-platform": '"iOS"' })),
     ).toEqual({
       browser: "Mobile Safari",
       browser_version: "18",
@@ -312,16 +298,14 @@ describe("parseUserAgent", () => {
           "user-agent": CHROME_MAC,
           "sec-ch-ua": '"Google Chrome";v="139", "Chromium";v="139"',
           "sec-ch-ua-platform": '"macOS"',
-        })
-      )
+        }),
+      ),
     ).toMatchObject({ os: "macOS", os_version: "10", browser: "Chrome" });
   });
 
   it("does not lend one platform's version to another", () => {
     expect(
-      parseUserAgent(
-        headers({ "user-agent": CHROME_MAC, "sec-ch-ua-platform": '"Android"' })
-      )
+      parseUserAgent(headers({ "user-agent": CHROME_MAC, "sec-ch-ua-platform": '"Android"' })),
     ).toMatchObject({ os: "Android", os_version: null });
   });
 
@@ -332,8 +316,8 @@ describe("parseUserAgent", () => {
           "user-agent": CHROME_MAC,
           "sec-ch-ua-platform": '"macOS"',
           "sec-ch-ua-platform-version": '"15.3.1"',
-        })
-      )
+        }),
+      ),
     ).toMatchObject({ os: "macOS", os_version: "15" });
   });
 
@@ -354,8 +338,8 @@ describe("parseUserAgent", () => {
           "sec-ch-ua": `"${long}";v="1"`,
           "sec-ch-ua-platform": `"${long}"`,
           "sec-ch-ua-platform-version": '"15.0.0"',
-        })
-      )
+        }),
+      ),
     ).toMatchObject({
       browser: null,
       // Dropped with its name: a version beside no browser is a row every
@@ -367,9 +351,9 @@ describe("parseUserAgent", () => {
   });
 
   it("bounds those names by bytes, like every other stored string", () => {
-    const brand = (length: number) =>
-      parseUserAgent(headers({ "sec-ch-ua": `"${"é".repeat(length)}";v="1"` }))
-        .browser;
+    const brand = (length: number) => {
+      return parseUserAgent(headers({ "sec-ch-ua": `"${"é".repeat(length)}";v="1"` })).browser;
+    };
 
     // 32 two-byte characters is 64 bytes; 33 is 66 and does not fit.
     expect(brand(32)).toBe("é".repeat(32));
@@ -396,20 +380,19 @@ describe("parseUserAgent", () => {
  * rather than merely thin.
  */
 describe("parseUserAgent with a payload hint", () => {
-  const chromium = (ua: string, platform: string) =>
-    headers({
+  const chromium = (ua: string, platform: string) => {
+    return headers({
       "user-agent": ua,
       "sec-ch-ua": CHROME_BRANDS,
       "sec-ch-ua-mobile": platform === "Android" ? "?1" : "?0",
       "sec-ch-ua-platform": `"${platform}"`,
     });
+  };
 
   it("recovers the macOS major the frozen string cannot give", () => {
     // `Mac OS X 10_15_7` is what every Chromium Mac reports and has since 2021.
     expect(parseUserAgent(chromium(CHROME_MAC, "macOS")).os_version).toBe("10");
-    expect(
-      parseUserAgent(chromium(CHROME_MAC, "macOS"), "15.3.1")
-    ).toMatchObject({
+    expect(parseUserAgent(chromium(CHROME_MAC, "macOS"), "15.3.1")).toMatchObject({
       browser: "Chrome",
       browser_version: "139",
       os: "macOS",
@@ -425,8 +408,9 @@ describe("parseUserAgent with a payload hint", () => {
    * both releases.
    */
   it("maps a Windows payload version through the Microsoft table", () => {
-    const windows = (reported?: string) =>
-      parseUserAgent(chromium(CHROME_WINDOWS, "Windows"), reported).os_version;
+    const windows = (reported?: string) => {
+      return parseUserAgent(chromium(CHROME_WINDOWS, "Windows"), reported).os_version;
+    };
 
     expect(windows()).toBe("10");
     expect(windows("15.0.0")).toBe("11");
@@ -438,17 +422,20 @@ describe("parseUserAgent with a payload hint", () => {
   });
 
   it("keeps the major of every other platform", () => {
-    expect(
-      parseUserAgent(chromium(CHROME_ANDROID, "Android"), "14.0.0")
-    ).toMatchObject({ os: "Android", os_version: "14", device: "mobile" });
+    expect(parseUserAgent(chromium(CHROME_ANDROID, "Android"), "14.0.0")).toMatchObject({
+      os: "Android",
+      os_version: "14",
+      device: "mobile",
+    });
   });
 
   it("uses the string's platform when a permissions policy hid the hint", () => {
     // Low-entropy hints are sent by default but a customer page can restrict
     // them; `userAgentData` keeps working in the same document.
-    expect(
-      parseUserAgent(headers({ "user-agent": CHROME_WINDOWS }), "15.0.0")
-    ).toMatchObject({ os: "Windows", os_version: "11" });
+    expect(parseUserAgent(headers({ "user-agent": CHROME_WINDOWS }), "15.0.0")).toMatchObject({
+      os: "Windows",
+      os_version: "11",
+    });
   });
 
   it("has no platform to lend a version to", () => {
@@ -468,9 +455,7 @@ describe("parseUserAgent with a payload hint", () => {
    */
   it("falls back exactly as before on a value it cannot read", () => {
     for (const junk of ["", "  ", "not-a-version", "v15", "🙂", null]) {
-      expect(
-        parseUserAgent(chromium(CHROME_WINDOWS, "Windows"), junk).os_version
-      ).toBe("10");
+      expect(parseUserAgent(chromium(CHROME_WINDOWS, "Windows"), junk).os_version).toBe("10");
     }
   });
 
@@ -478,10 +463,7 @@ describe("parseUserAgent with a payload hint", () => {
     // Safari has no userAgentData at all, so a browser could not produce this
     // pairing — it is here because a payload field is whatever a caller posts.
     expect(
-      parseUserAgent(
-        headers({ "user-agent": IPHONE, "sec-ch-ua-platform": '"iOS"' }),
-        "18.3.1"
-      )
+      parseUserAgent(headers({ "user-agent": IPHONE, "sec-ch-ua-platform": '"iOS"' }), "18.3.1"),
     ).toEqual({
       browser: "Mobile Safari",
       browser_version: "18",
@@ -497,9 +479,10 @@ describe("parseUserAgent with a payload hint", () => {
    * wrong answer where null is a correct missing one.
    */
   it("does not fall back to the frozen string once the payload has spoken", () => {
-    expect(
-      parseUserAgent(chromium(CHROME_WINDOWS, "Windows"), "0.3.0")
-    ).toMatchObject({ os: "Windows", os_version: null });
+    expect(parseUserAgent(chromium(CHROME_WINDOWS, "Windows"), "0.3.0")).toMatchObject({
+      os: "Windows",
+      os_version: null,
+    });
   });
 
   it("is dropped with a platform name too long to store", () => {
@@ -509,8 +492,8 @@ describe("parseUserAgent with a payload hint", () => {
           "user-agent": CHROME_WINDOWS,
           "sec-ch-ua-platform": `"${"W".repeat(16_000)}"`,
         }),
-        "15.0.0"
-      )
+        "15.0.0",
+      ),
     ).toMatchObject({ os: null, os_version: null });
   });
 });

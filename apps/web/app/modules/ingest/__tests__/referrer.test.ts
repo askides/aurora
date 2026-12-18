@@ -1,6 +1,6 @@
-import { events } from "~/db/schema";
 import { getTableConfig, PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
+import { events } from "~/db/schema";
 import { acquisition, channelOf, siteHost, urlHost } from "../referrer.server";
 
 const SITE = "https://example.com";
@@ -16,9 +16,9 @@ const SITE = "https://example.com";
  * new value or fails on the old one.
  */
 const CHANNELS = (() => {
-  const check = getTableConfig(events).checks.find(
-    (constraint) => constraint.name === "events_channel_valid"
-  );
+  const check = getTableConfig(events).checks.find((constraint) => {
+    return constraint.name === "events_channel_valid";
+  });
 
   if (!check) {
     throw new Error("events_channel_valid is gone from the schema");
@@ -26,14 +26,14 @@ const CHANNELS = (() => {
 
   const { sql } = new PgDialect().sqlToQuery(check.value);
 
-  return [...sql.matchAll(/'([^']+)'/g)].map(([, value]) => value);
+  return [...sql.matchAll(/'([^']+)'/g)].map(([, value]) => {
+    return value;
+  });
 })();
 
 describe("urlHost", () => {
   it("keeps the host and nothing else", () => {
-    expect(urlHost("https://blog.example.org/posts/1?utm_source=x#top")).toBe(
-      "blog.example.org"
-    );
+    expect(urlHost("https://blog.example.org/posts/1?utm_source=x#top")).toBe("blog.example.org");
   });
 
   it("normalises case, www and the root dot", () => {
@@ -132,9 +132,7 @@ describe("channelOf", () => {
   });
 
   it("ignores a utm object whose values are all blank", () => {
-    expect(channelOf("google.com", { source: "", medium: "  " })).toBe(
-      "search"
-    );
+    expect(channelOf("google.com", { source: "", medium: "  " })).toBe("search");
     expect(channelOf(null, {})).toBe("direct");
   });
 
@@ -181,14 +179,15 @@ describe("acquisition", () => {
       acquisition({
         referrer: "https://www.google.com/search?q=aurora+analytics",
         siteUrl: SITE,
-      })
+      }),
     ).toEqual({ referrer_host: "google.com", channel: "search" });
   });
 
   it("drops a self-referral to direct", () => {
-    expect(
-      acquisition({ referrer: "https://example.com/pricing", siteUrl: SITE })
-    ).toEqual({ referrer_host: null, channel: "direct" });
+    expect(acquisition({ referrer: "https://example.com/pricing", siteUrl: SITE })).toEqual({
+      referrer_host: null,
+      channel: "direct",
+    });
   });
 
   it("compares with www stripped from both sides", () => {
@@ -196,26 +195,28 @@ describe("acquisition", () => {
       acquisition({
         referrer: "https://www.example.com/pricing",
         siteUrl: "example.com",
-      }).referrer_host
+      }).referrer_host,
     ).toBeNull();
     expect(
       acquisition({
         referrer: "https://example.com/pricing",
         siteUrl: "https://WWW.Example.com/",
-      }).referrer_host
+      }).referrer_host,
     ).toBeNull();
   });
 
   it("keeps a subdomain of the site, which is a different host", () => {
-    expect(
-      acquisition({ referrer: "https://docs.example.com/x", siteUrl: SITE })
-    ).toEqual({ referrer_host: "docs.example.com", channel: "referral" });
+    expect(acquisition({ referrer: "https://docs.example.com/x", siteUrl: SITE })).toEqual({
+      referrer_host: "docs.example.com",
+      channel: "referral",
+    });
   });
 
   it("survives an unusable website url", () => {
-    expect(
-      acquisition({ referrer: "https://x.com/post/1", siteUrl: "" })
-    ).toEqual({ referrer_host: "x.com", channel: "social" });
+    expect(acquisition({ referrer: "https://x.com/post/1", siteUrl: "" })).toEqual({
+      referrer_host: "x.com",
+      channel: "social",
+    });
   });
 
   it("reports direct for the legacy sentinel and for no referrer at all", () => {
@@ -230,9 +231,10 @@ describe("acquisition", () => {
   });
 
   it("reports an untagged newsletter read in webmail as a referral", () => {
-    expect(
-      acquisition({ referrer: "https://mail.google.com/", siteUrl: SITE })
-    ).toEqual({ referrer_host: "mail.google.com", channel: "referral" });
+    expect(acquisition({ referrer: "https://mail.google.com/", siteUrl: SITE })).toEqual({
+      referrer_host: "mail.google.com",
+      channel: "referral",
+    });
   });
 
   it("keeps the host of a campaign link while calling it a campaign", () => {
@@ -241,7 +243,7 @@ describe("acquisition", () => {
         referrer: "https://mail.google.com/",
         siteUrl: SITE,
         utm: { source: "newsletter", medium: "email" },
-      })
+      }),
     ).toEqual({ referrer_host: "mail.google.com", channel: "campaign" });
   });
 });

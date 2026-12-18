@@ -2,12 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Alert, AlertDescription } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-} from "~/shared/ui/field";
+import { Field, FieldContent, FieldDescription, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import {
   Sheet,
@@ -100,12 +95,10 @@ export function AddWebsiteSheet({ trigger }: { trigger: React.ReactElement }) {
 
           <Field orientation="horizontal">
             <FieldContent>
-              <FieldLabel htmlFor="add-website-public">
-                Share statistics
-              </FieldLabel>
+              <FieldLabel htmlFor="add-website-public">Share statistics</FieldLabel>
               <FieldDescription>
-                Publishes a read-only copy of this dashboard at a public link.
-                Turn it off at any time.
+                Publishes a read-only copy of this dashboard at a public link. Turn it off at any
+                time.
               </FieldDescription>
             </FieldContent>
             <Switch id="add-website-public" name="is_public" value="on" />
@@ -125,7 +118,9 @@ export function AddWebsiteSheet({ trigger }: { trigger: React.ReactElement }) {
             <Button
               type="button"
               variant="ghost"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                return setOpen(false);
+              }}
               disabled={isSubmitting}
             >
               Cancel

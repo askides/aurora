@@ -1,6 +1,6 @@
-import * as schema from "~/db/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import * as schema from "~/db/schema";
 
 /**
  * Cached on globalThis so `react-router dev` HMR doesn't open a new pool on

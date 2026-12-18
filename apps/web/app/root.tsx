@@ -7,22 +7,22 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
-
 import { Logo } from "~/shared/components/logo";
 import { Button } from "~/shared/ui/button";
 import { Toaster } from "~/shared/ui/sonner";
 import { TooltipProvider } from "~/shared/ui/tooltip";
-
 import type { Route } from "./+types/root";
 import "./app.css";
 
-export const meta: Route.MetaFunction = () => [
-  { title: "Aurora" },
-  {
-    name: "description",
-    content: "Aurora — 100% cookie-free open website analytics.",
-  },
-];
+export const meta: Route.MetaFunction = () => {
+  return [
+    { title: "Aurora" },
+    {
+      name: "description",
+      content: "Aurora — 100% cookie-free open website analytics.",
+    },
+  ];
+};
 
 /**
  * Applies the stored theme before first paint so there is no flash. Kept out of
