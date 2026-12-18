@@ -167,7 +167,26 @@ dashboard URL works as is. A key reads every site its owner can open, is shown
 once when it is created, and is stored only as a hash.
 Errors are JSON too: `{"error": "..."}` with a 400, 401 or 404.
 
-## Development
+## MCP server
+
+AI assistants that speak the Model Context Protocol (Claude, ChatGPT, Cursor
+and others) can read your analytics from `https://aurora.example.com/api/mcp`
+over Streamable HTTP, with an API key from the Account page as the bearer
+token. It offers three read-only tools: `list_sites`, `get_stats` (the
+dashboard's figures and top breakdowns for a window, with filters) and
+`get_timeseries`. For a client configured with JSON:
+
+```json
+{
+  "mcpServers": {
+    "aurora": {
+      "type": "http",
+      "url": "https://aurora.example.com/api/mcp",
+      "headers": { "Authorization": "Bearer aur_..." }
+    }
+  }
+}
+```
 
 Requires Node 20+ and pnpm 10.
 
