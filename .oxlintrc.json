@@ -1,18 +1,10 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [
-    "typescript",
-    "unicorn",
-    "oxc",
-    "react",
-    "import",
-    "jsx-a11y",
-    "vitest"
-  ],
+  "plugins": ["typescript", "unicorn", "oxc", "react", "import", "jsx-a11y", "vitest"],
   "categories": {
     "correctness": "error",
-    "suspicious": "warn",
-    "perf": "warn"
+    "perf": "warn",
+    "suspicious": "error"
   },
   "env": {
     "builtin": true,
@@ -20,11 +12,34 @@
     "es2024": true
   },
   "ignorePatterns": [
+    "**/.agents/**",
+    "**/.claude/**",
+    "**/dist/**",
     "**/build/**",
     "**/.react-router/**",
     "**/public/tracker.js"
   ],
+  "jsPlugins": ["@stylistic/eslint-plugin"],
   "rules": {
+    "arrow-body-style": ["error", "always"],
+    "curly": "error",
+    "@stylistic/padding-line-between-statements": [
+      "error",
+      { "blankLine": "always", "prev": ["const", "let", "var"], "next": "*" },
+      { "blankLine": "any", "prev": ["const", "let", "var"], "next": ["const", "let", "var"] },
+      {
+        "blankLine": "always",
+        "prev": ["multiline-const", "multiline-let", "multiline-var"],
+        "next": "*"
+      },
+      {
+        "blankLine": "always",
+        "prev": "*",
+        "next": ["multiline-const", "multiline-let", "multiline-var"]
+      },
+      { "blankLine": "always", "prev": "block-like", "next": "*" },
+      { "blankLine": "always", "prev": "*", "next": "return" }
+    ],
     // The automatic JSX runtime is used everywhere; React needn't be in scope.
     "react/react-in-jsx-scope": "off",
     // CSS and font side-effect imports are intentional.
@@ -65,6 +80,7 @@
       "files": ["apps/web/app/shared/ui/**"],
       "rules": {
         "react/no-array-index-key": "off",
+        "no-shadow": "off",
         // Generic primitive: htmlFor is supplied by each call site.
         "jsx-a11y/label-has-associated-control": "off"
       }
