@@ -41,8 +41,7 @@ export const ROW_CAP = 100;
  * to contradict the reading. Stated once here and appended to every panel's
  * hint, including the goals list, which draws the identical bar.
  */
-export const BAR_BASIS_HINT =
-  "The shading behind each row is drawn relative to the longest row, not to the total — the top row is always full width whatever share of the site it holds, so it shows the shape of the list rather than a percentage of anything. The figures are the counts.";
+export const BAR_BASIS_HINT = "Bars are drawn relative to the longest row, not to the total.";
 
 /**
  * The column labels, shared with the goals list so the two read as one table.

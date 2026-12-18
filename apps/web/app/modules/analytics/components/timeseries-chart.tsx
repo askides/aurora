@@ -49,7 +49,7 @@ const METRIC_ORDER = Object.keys(CHART_METRICS) as ChartMetric[];
 const BODY_HEIGHT = "h-[240px] md:h-[300px]";
 
 const BUCKET_HINT =
-  "The presets are rolling windows that do not begin on the hour or the day they are bucketed by, so the first and last columns cover part of a bucket rather than all of one. A low bar at either end may be the edge of the window rather than a dip in traffic; the same applies to the peak, which is read off these buckets.";
+  "The first and last points cover part of an hour or day, because the range ends now. A low point at either end may be the edge of the range, not a drop in traffic.";
 
 /**
  * The axis labels, with the day attached to any that would otherwise repeat.

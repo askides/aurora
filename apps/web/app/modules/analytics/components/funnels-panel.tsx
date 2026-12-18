@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/shared/ui/tabs";
 import type { FunnelReport } from "../types";
 
 const FUNNELS_HINT =
-  "Each step counts the visits that reached it after reaching the one before, in that order, within the same visit. A visit is the longest span Aurora can follow: the identifier behind it resets daily, so a funnel finished on another day counts as a drop-off. The percentage on each step is against the first step; the drop under it is against the step before.";
+  "Each step counts the visits that reached it after the step before, within one visit. Percentages are against the first step.";
 
 function FunnelChart({ funnel }: { funnel: FunnelReport }) {
   const first = funnel.counts[0]?.sessions ?? 0;
