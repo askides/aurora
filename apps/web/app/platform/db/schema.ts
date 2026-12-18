@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { relations, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -77,6 +78,19 @@ export const websites = pgTable(
     name: text("name").notNull(),
     url: text("url").notNull(),
     is_public: boolean("is_public").notNull().default(false),
+    /**
+     * What the public dashboard's address carries instead of the site id. The
+     * id is printed in the tracking snippet on every page of the site, so an
+     * address built from it could be worked out by any reader; this cannot,
+     * and making a new one takes back every link and embed handed out before.
+     * It opens nothing while `is_public` is off.
+     */
+    share_token: text("share_token")
+      .notNull()
+      .unique()
+      .$defaultFn(() => {
+        return randomBytes(16).toString("base64url");
+      }),
     /** Addresses and CIDR ranges whose traffic ingest drops. See exclusions.server.ts. */
     excluded_ips: text("excluded_ips")
       .array()

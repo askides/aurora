@@ -4,8 +4,8 @@
  * listener only trusts messages from this instance's origin and only resizes
  * the frame that sent them.
  */
-export function embedSnippet(origin: string, wid: string, name: string) {
-  const src = `${origin}/websites/${wid}/s/analytics?embed=true&theme=light`;
+export function embedSnippet(origin: string, token: string, name: string) {
+  const src = `${origin}/share/${token}?embed=true&theme=light`;
 
   const title = name.replace(/[&<>"']/g, (char) => {
     return `&#${char.charCodeAt(0)};`;

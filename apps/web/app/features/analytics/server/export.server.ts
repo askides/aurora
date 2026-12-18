@@ -124,3 +124,23 @@ export function dashboardCsv(data: DashboardPayload) {
 
   return `${rows.join("\r\n")}\r\n`;
 }
+
+/** The dashboard as a CSV download named after the site and the last day shown. */
+export function csvResponse(siteName: string, data: Parameters<typeof dashboardCsv>[0]) {
+  const day = new Date(data.to).toISOString().slice(0, 10);
+
+  const slug =
+    siteName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "site";
+
+  return new Response(dashboardCsv(data), {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="aurora-${slug}-${day}.csv"`,
+      // A filtered view of someone's traffic; never worth a shared cache.
+      "Cache-Control": "private, no-store",
+    },
+  });
+}

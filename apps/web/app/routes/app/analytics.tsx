@@ -64,7 +64,7 @@ export default function Analytics({ loaderData }: Route.ComponentProps) {
   async function copyPublicLink() {
     // Read off window inside the handler: the origin is unknowable during SSR,
     // and this only ever runs after a click.
-    const link = `${window.location.origin}/websites/${website.id}/s/analytics`;
+    const link = `${window.location.origin}/share/${website.share_token}`;
 
     try {
       await navigator.clipboard.writeText(link);

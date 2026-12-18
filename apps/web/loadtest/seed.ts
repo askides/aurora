@@ -420,8 +420,9 @@ async function main() {
       const id = createId();
 
       await client.query(
-        `insert into websites (id, name, url, is_public, user_id) values ($1, $2, $3, $4, $5)`,
-        [id, site.name, site.url, site.is_public, user.id],
+        `insert into websites (id, name, url, is_public, share_token, user_id)
+         values ($1, $2, $3, $4, $5, $6)`,
+        [id, site.name, site.url, site.is_public, createId(), user.id],
       );
 
       const rows = await seedSite(client, id, site.peak, index);
