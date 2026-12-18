@@ -1,6 +1,7 @@
 import { relations, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
   date,
@@ -50,6 +51,20 @@ export const users = pgTable("users", {
   lastname: text("lastname").notNull(),
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
+  /**
+   * The shared TOTP secret, base32. Readable rather than hashed because
+   * checking a code means computing it from the secret; set while enrolling,
+   * and in force only once `totp_enabled_at` is.
+   */
+  totp_secret: text("totp_secret"),
+  totp_enabled_at: timestamp("totp_enabled_at", { withTimezone: true, precision: 3 }),
+  /** The last 30-second step a code was accepted for, so a code works once. */
+  totp_last_step: bigint("totp_last_step", { mode: "number" }),
+  /** SHA-256 hashes of the unused recovery codes. */
+  recovery_codes: text("recovery_codes")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   created_at: createdAt(3),
   updated_at: updatedAt(3),
 });

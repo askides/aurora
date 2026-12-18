@@ -2,7 +2,12 @@ import { createHmac } from "node:crypto";
 import { createCookieSessionStorage, redirect } from "react-router";
 import { getUser } from "./queries.server";
 
-type SessionData = { userId: string; credential: string };
+type SessionData = {
+  userId: string;
+  credential: string;
+  /** A password that checked out, waiting on its second factor. See startSecondFactor. */
+  pending: string;
+};
 type SessionFlashData = { error: string };
 
 const sessionSecret = process.env.SESSION_SECRET;
@@ -73,9 +78,16 @@ export async function getCurrentUser(request: Request): Promise<SessionUser | nu
     return null;
   }
 
-  const { password: _password, ...safeUser } = user;
-
-  return safeUser;
+  // Named field by field: the row also holds the TOTP secret and recovery
+  // hashes, and this object is handed to the browser by the layout loader.
+  return {
+    id: user.id,
+    firstname: user.firstname,
+    lastname: user.lastname,
+    email: user.email,
+    created_at: user.created_at,
+    updated_at: user.updated_at,
+  };
 }
 
 /** Resolves the signed-in user or redirects to /signin, preserving the target. */
@@ -109,6 +121,62 @@ export async function createUserSession(user: SessionSubject, redirectTo: string
   return redirect(redirectTo, {
     headers: { "Set-Cookie": await userSessionCookie(user) },
   });
+}
+
+/** How long a correct password waits for its code before signing in starts over. */
+const PENDING_MS = 10 * 60_000;
+
+/**
+ * The first half of signing in with two factors: the password was right, so
+ * the cookie records who is signing in, but grants nothing until the code is
+ * checked by /signin/verify. It carries the same password stamp a session
+ * does, so changing the password also voids a sign-in halfway through.
+ */
+export async function startSecondFactor(user: SessionSubject, redirectTo: string) {
+  const session = await getSession();
+
+  session.set(
+    "pending",
+    JSON.stringify({
+      uid: user.id,
+      credential: credentialStamp(user.password),
+      at: Date.now(),
+      redirectTo,
+    }),
+  );
+
+  return redirect("/signin/verify", {
+    headers: { "Set-Cookie": await commitSession(session) },
+  });
+}
+
+/** The user halfway through signing in, and where they were going, or null. */
+export async function pendingSecondFactor(request: Request) {
+  const session = await getSession(request.headers.get("Cookie"));
+  const raw = session.get("pending");
+
+  if (!raw) {
+    return null;
+  }
+
+  try {
+    const pending = JSON.parse(raw) as {
+      uid: string;
+      credential: string;
+      at: number;
+      redirectTo: string;
+    };
+
+    const user = Date.now() - pending.at < PENDING_MS ? await getUser(pending.uid) : null;
+
+    if (!user || credentialStamp(user.password) !== pending.credential) {
+      return null;
+    }
+
+    return { user, redirectTo: pending.redirectTo };
+  } catch {
+    return null;
+  }
 }
 
 export async function signout(request: Request) {
