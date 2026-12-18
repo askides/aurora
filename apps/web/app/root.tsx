@@ -25,6 +25,26 @@ export const meta: Route.MetaFunction = () => {
 };
 
 /**
+ * Sent on every page. Routes without their own `headers` export inherit these,
+ * so the whole app gets them unless a route opts out on purpose.
+ *
+ * The signed-in pages carry one-click actions (deleting a website, saving the
+ * account form), so another site must not be able to load them in a hidden
+ * frame and trick a click onto them. `frame-ancestors` is the current control
+ * and `X-Frame-Options` covers older browsers.
+ */
+const SECURITY_HEADERS = {
+  "Content-Security-Policy": "frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+} as const;
+
+export const headers: Route.HeadersFunction = () => {
+  return SECURITY_HEADERS;
+};
+
+/**
  * Applies the stored theme before first paint so there is no flash. Kept out of
  * React so the server-rendered markup and the hydrated tree stay identical.
  */
