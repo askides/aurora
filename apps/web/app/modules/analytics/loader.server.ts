@@ -9,6 +9,7 @@ import * as metrics from "./metrics.server";
 // rule the statement enforces are one function and cannot drift apart.
 import { isZoneName } from "./queries.server";
 import { CUSTOM_RANGE, DEFAULT_RANGE, RANGES, rangeKeyOf } from "./range";
+import { rolledDays, type RolledDays } from "./rollup-window";
 import { getAnnotations } from "./saved.server";
 import { startOfZonedDay, zonedCalendarDay } from "./timezone";
 
@@ -249,6 +250,7 @@ async function chartSeries(
   wid: string,
   filters: ReturnType<typeof resolveFilters>,
   imported: Imported,
+  rolled: { now: RolledDays | null; before: RolledDays | null },
 ) {
   const { unit, tz, metric, dimensions } = filters;
 
@@ -256,6 +258,7 @@ async function chartSeries(
     start: filters.from,
     end: filters.to,
     dimensions,
+    rolled: rolled.now,
     unit,
     tz,
     metric,
@@ -271,6 +274,7 @@ async function chartSeries(
       start: filters.previous.start,
       end: filters.previous.end,
       dimensions,
+      rolled: rolled.before,
       unit,
       tz,
       metric,
@@ -319,14 +323,30 @@ async function importedHistory(wid: string, filters: ReturnType<typeof resolveFi
 export async function loadDashboard(wid: string, url: URL) {
   const filters = resolveFilters(url);
   const { dimensions } = filters;
-  const window = { start: filters.from, end: filters.to, dimensions };
+  // Read once for both windows, so the two halves of every trend split at the
+  // same day.
+  const rolledUntil = await metrics.rolledUntil(wid);
+
+  const window = {
+    start: filters.from,
+    end: filters.to,
+    dimensions,
+    rolled: rolledDays(filters.from, filters.to, rolledUntil),
+  };
+
+  const previous = {
+    ...filters.previous,
+    dimensions,
+    rolled: rolledDays(filters.previous.start, filters.previous.end, rolledUntil),
+  };
+
   const imported = await importedHistory(wid, filters);
 
   const [stats, previousStats, series, breakdowns, events, properties, funnels, notes] =
     await Promise.all([
       metrics.statistics(wid, window),
-      metrics.statistics(wid, { ...filters.previous, dimensions }),
-      chartSeries(wid, filters, imported),
+      metrics.statistics(wid, previous),
+      chartSeries(wid, filters, imported, { now: window.rolled, before: previous.rolled }),
       metrics.breakdowns(wid, window),
       metrics.customEvents(wid, window),
       metrics.eventProperties(wid, window),

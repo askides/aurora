@@ -16,6 +16,7 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx --env-file-if-exists=.env app/db/seed.ts",
+    "db:rollup": "tsx --env-file-if-exists=.env app/db/rollup.ts",
     "loadtest:seed": "tsx --env-file-if-exists=.env loadtest/seed.ts",
     "loadtest:queries": "tsx --env-file-if-exists=.env loadtest/queries.ts",
     "loadtest:http": "tsx --env-file-if-exists=.env loadtest/http.ts",
