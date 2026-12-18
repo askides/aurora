@@ -7,6 +7,11 @@ import { ApiKeysCard } from "~/modules/api/components/api-keys-card";
 import { createKey, listKeys, MAX_KEYS, revokeKey } from "~/modules/api/keys.server";
 import { updateUser } from "~/modules/auth/queries.server";
 import { requireUser, userSessionCookie } from "~/modules/auth/session.server";
+import { mailConfigured } from "~/modules/mail/mailer.server";
+import { mailAction } from "~/modules/reports/actions.server";
+import { MailCard } from "~/modules/reports/components/mail-card";
+import { getSubscriptions } from "~/modules/reports/queries.server";
+import { getUserWebsites } from "~/modules/websites/queries.server";
 import {
   Page,
   PageDescription,
@@ -41,12 +46,32 @@ export const accountSchema = z.object({
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireUser(request);
 
-  return { user, keys: await listKeys(user.id), origin: new URL(request.url).origin };
+  const [keys, sites, subscriptions] = await Promise.all([
+    listKeys(user.id),
+    getUserWebsites(user.id),
+    getSubscriptions(user.id),
+  ]);
+
+  return {
+    user,
+    keys,
+    origin: new URL(request.url).origin,
+    sites: sites.map((site) => {
+      return { id: site.id, name: site.name };
+    }),
+    subscriptions,
+    mailEnabled: mailConfigured(),
+  };
 }
 
 export async function action({ request }: Route.ActionArgs) {
   const user = await requireUser(request);
   const formData = await request.formData();
+  const mail = await mailAction(user.id, formData);
+
+  if (mail) {
+    return mail;
+  }
 
   if (formData.get("intent") === "create-key") {
     const name = String(formData.get("name") ?? "")
@@ -227,6 +252,12 @@ export default function Account({ loaderData, actionData }: Route.ComponentProps
           </Button>
         </div>
       </Form>
+
+      <MailCard
+        sites={loaderData.sites}
+        subscriptions={loaderData.subscriptions}
+        enabled={loaderData.mailEnabled}
+      />
 
       <ApiKeysCard keys={keys} origin={origin} />
     </Page>

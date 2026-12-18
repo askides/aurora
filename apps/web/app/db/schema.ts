@@ -5,6 +5,7 @@ import {
   check,
   doublePrecision,
   index,
+  integer,
   jsonb,
   numeric,
   pgTable,
@@ -512,6 +513,87 @@ export const websiteInvites = pgTable(
     return [
       index("website_invites_website_id_idx").on(t.website_id),
       memberRoleCheck(t.role, "website_invites_role_check"),
+    ];
+  },
+);
+
+export type ReportFrequency = "weekly" | "monthly";
+
+/** A digest of a site's last week or month, mailed to one of its people. */
+export const emailReports = pgTable(
+  "email_reports",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    user_id: text("user_id")
+      .notNull()
+      .references(
+        () => {
+          return users.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    frequency: text("frequency").$type<ReportFrequency>().notNull(),
+    /** Set when subscribing too, so the first report is the next whole period. */
+    last_sent_at: timestamp("last_sent_at", { withTimezone: true, precision: 3 }).notNull(),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [
+      uniqueIndex("email_reports_website_user_frequency_idx").on(
+        t.website_id,
+        t.user_id,
+        t.frequency,
+      ),
+      index("email_reports_user_id_idx").on(t.user_id),
+      check("email_reports_frequency_check", sql`${t.frequency} in ('weekly', 'monthly')`),
+    ];
+  },
+);
+
+/** "spike": this many visitors within an hour. "drop": fewer than this in a day. */
+export type AlertKind = "spike" | "drop";
+
+export const trafficAlerts = pgTable(
+  "traffic_alerts",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    user_id: text("user_id")
+      .notNull()
+      .references(
+        () => {
+          return users.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    kind: text("kind").$type<AlertKind>().notNull(),
+    threshold: integer("threshold").notNull(),
+    last_sent_at: timestamp("last_sent_at", { withTimezone: true, precision: 3 }),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [
+      uniqueIndex("traffic_alerts_website_user_kind_idx").on(t.website_id, t.user_id, t.kind),
+      index("traffic_alerts_user_id_idx").on(t.user_id),
+      check("traffic_alerts_kind_check", sql`${t.kind} in ('spike', 'drop')`),
+      check("traffic_alerts_threshold_check", sql`${t.threshold} > 0`),
     ];
   },
 );

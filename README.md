@@ -43,13 +43,16 @@ Then open `http://localhost:3000/signup`, create an account, and add a site.
 
 ## Configuration
 
-| Variable                | Required             | Description                                                                                   |
-| ----------------------- | -------------------- | --------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`          | yes                  | Postgres connection string, used at runtime and for migrations.                               |
-| `SESSION_SECRET`        | yes                  | Signs the session cookie. `openssl rand -base64 32`.                                          |
-| `AURORA_SALT`           | yes in production    | HMAC salt for visitor ids. Without it they would be derivable by anyone, so boot fails.       |
-| `AURORA_IP_HEADER`      | strongly recommended | The forwarding header your proxy overwrites, e.g. `cf-connecting-ip`.                         |
-| `AURORA_COUNTRY_HEADER` | no                   | The header your edge writes the country code into, when it isn't one of the three known ones. |
+| Variable                | Required             | Description                                                                                                   |
+| ----------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`          | yes                  | Postgres connection string, used at runtime and for migrations.                                               |
+| `SESSION_SECRET`        | yes                  | Signs the session cookie. `openssl rand -base64 32`.                                                          |
+| `AURORA_SALT`           | yes in production    | HMAC salt for visitor ids. Without it they would be derivable by anyone, so boot fails.                       |
+| `AURORA_IP_HEADER`      | strongly recommended | The forwarding header your proxy overwrites, e.g. `cf-connecting-ip`.                                         |
+| `AURORA_COUNTRY_HEADER` | no                   | The header your edge writes the country code into, when it isn't one of the three known ones.                 |
+| `AURORA_SMTP_URL`       | for email            | SMTP server for reports and alerts, e.g. `smtps://user:pass@smtp.example.com:465`. Mail stays off without it. |
+| `AURORA_MAIL_FROM`      | for email            | The sender, e.g. `Aurora <aurora@example.com>`.                                                               |
+| `AURORA_PUBLIC_URL`     | no                   | This instance's address, e.g. `https://aurora.example.com`, so mail can link to dashboards.                   |
 
 `AURORA_IP_HEADER` deserves a word. Every forwarding header is client-supplied
 until some hop overwrites it, and which hop that is depends on your topology
@@ -123,6 +126,12 @@ step in order. They are counted within a visit, since visitor ids reset daily.
 Filters can be saved as named segments and reapplied from the Segments menu,
 and notes can be pinned to a day on the chart (a launch, an outage) to explain
 what moved the numbers.
+
+With outgoing mail configured, everyone who can open a site can subscribe on
+their Account page to a weekly or monthly report (the last whole week or month
+in UTC, against the one before) and to alerts when visitors in an hour reach a
+number or visitors in a day fall below one. The server checks every five
+minutes; with several replicas, each mail is still sent once.
 
 A site can be shared with other people on the same Aurora from its settings.
 Members are viewers, who see the dashboard, or admins, who can also change the

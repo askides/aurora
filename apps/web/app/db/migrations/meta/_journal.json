@@ -64,6 +64,13 @@
       "when": 1797624498293,
       "tag": "0008_sudden_flatman",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797625016589,
+      "tag": "0009_quick_rockslide",
+      "breakpoints": true
     }
   ]
 }

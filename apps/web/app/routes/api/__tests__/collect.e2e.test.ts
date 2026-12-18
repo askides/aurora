@@ -525,9 +525,11 @@ e2e("a beacon's whole journey", () => {
     ).toEqual([
       "annotations",
       "api_keys",
+      "email_reports",
       "events",
       "funnels",
       "segments",
+      "traffic_alerts",
       "users",
       "website_invites",
       "website_members",
