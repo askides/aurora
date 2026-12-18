@@ -48,5 +48,11 @@ COPY --from=build /app/apps/web/package.json ./apps/web/package.json
 COPY package.json pnpm-workspace.yaml ./
 
 WORKDIR /app/apps/web
+
+# The files above stay owned by root and the server only reads them, so running
+# as the image's unprivileged `node` user costs nothing and means a bug in the
+# server cannot rewrite its own code or anything else root owns in the image.
+USER node
+
 EXPOSE 3000
 CMD ["node", "./node_modules/@react-router/serve/bin.cjs", "./build/server/index.js"]
