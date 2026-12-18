@@ -21,12 +21,12 @@ export const meta = () => {
  * embedded in another site's page. Everything else the app sends is kept.
  */
 export const headers: Route.HeadersFunction = ({ parentHeaders }) => {
-  const headers = new Headers(parentHeaders);
+  const embeddable = new Headers(parentHeaders);
 
-  headers.delete("Content-Security-Policy");
-  headers.delete("X-Frame-Options");
+  embeddable.delete("Content-Security-Policy");
+  embeddable.delete("X-Frame-Options");
 
-  return headers;
+  return embeddable;
 };
 
 /**
