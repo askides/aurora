@@ -2434,3 +2434,33 @@ describe("automatic events", () => {
     expect(events()[0]?.body).toMatchObject({ name: "404", path: "/missing" });
   });
 });
+
+describe("the owner's opt-out", () => {
+  it("sends nothing from a browser flagged with aurora_ignore, and writes nothing", async () => {
+    const getItem = vi.fn((key: string) => {
+      return key === "aurora_ignore" ? "true" : null;
+    });
+
+    const setItem = vi.fn();
+
+    vi.stubGlobal("localStorage", { getItem, setItem });
+
+    await load();
+    window.aurora?.("signup");
+
+    expect(beacons).toEqual([]);
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it("still counts a browser whose storage cannot be read", async () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+    });
+
+    await load();
+
+    expect(pageviews()).toHaveLength(1);
+  });
+});

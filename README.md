@@ -111,6 +111,11 @@ one tab per key. The chart can plot pageviews, daily visitors or sessions, and
 can overlay the previous period. Export CSV downloads the view on screen, with
 its range and filters, as one spreadsheet.
 
+Each site's settings can exclude IP addresses or CIDR ranges and page patterns
+(`/admin/*`) from being counted. To leave out your own visits in one browser,
+run `localStorage.aurora_ignore = "true"` in its console on your site: the
+script reads that flag and never writes anything itself.
+
 Any site can be flagged public, which exposes its dashboard read-only at
 `/websites/:id/s/analytics` without a login.
 
