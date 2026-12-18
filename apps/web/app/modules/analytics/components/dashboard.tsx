@@ -12,10 +12,18 @@ import {
   trend,
 } from "~/shared/lib/format";
 import { cn } from "~/shared/lib/utils";
+import {
+  addFilter,
+  clearFilters,
+  type DimensionFilter,
+  type FilterKey,
+  removeFilter,
+} from "../filters";
 import type { RangeSelection } from "../range";
 import { bucketsWithin, canonicalTimeZone, isValidTimeZone } from "../timezone";
 import type { Breakdowns, CustomEventRow, Statistics, TimeseriesPoint } from "../types";
-import { BreakdownPanel } from "./breakdown-panel";
+import { BreakdownPanel, type OnFilter } from "./breakdown-panel";
+import { FilterBar } from "./filter-bar";
 import { GoalsPanel } from "./goals-panel";
 import { BAR_BASIS_HINT } from "./panel";
 import { RangePicker } from "./range-picker";
@@ -42,6 +50,8 @@ export type DashboardData = {
   to: number;
   unit: "hour" | "day";
   tz: string;
+  /** The dimension filters every figure below was computed under. */
+  filters: DimensionFilter[];
   stats: Statistics;
   previousStats: Statistics;
   series: TimeseriesPoint[];
@@ -161,6 +171,39 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
     );
   };
 
+  // Filters are navigations too: they live in the URL so a filtered view can be
+  // bookmarked or shared, and the loader reads them from there.
+  const onFilter: OnFilter = (key, values) => {
+    setSearchParams(
+      (prev) => {
+        for (const value of values) {
+          addFilter(prev, key, value);
+        }
+
+        return prev;
+      },
+      { preventScrollReset: true },
+    );
+  };
+
+  const onRemoveFilter = (key: FilterKey) => {
+    setSearchParams(
+      (prev) => {
+        return removeFilter(prev, key);
+      },
+      { preventScrollReset: true },
+    );
+  };
+
+  const onClearFilters = () => {
+    setSearchParams(
+      (prev) => {
+        return clearFilters(prev);
+      },
+      { preventScrollReset: true },
+    );
+  };
+
   const { stats, previousStats, breakdowns } = data;
   const rate = bounceRate(stats);
 
@@ -190,6 +233,8 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
 
         <TimezonePicker value={data.tz} onChange={onTimeZoneChange} />
       </div>
+
+      <FilterBar filters={data.filters} onRemove={onRemoveFilter} onClear={onClearFilters} />
 
       <div
         aria-busy={pending}
@@ -240,6 +285,7 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
 
         <div className="grid gap-4 lg:grid-cols-2">
           <BreakdownPanel
+            onFilter={onFilter}
             title="Pages"
             hint={BAR_BASIS_HINT}
             tabs={[
@@ -247,6 +293,7 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
                 value: "pages",
                 label: "Pages",
                 kind: "page",
+                filter: "page",
                 ...breakdowns.pages,
               },
             ]}
@@ -267,6 +314,7 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
               be attributed further. Both tabs count sessions, and the column
               header they share says so. */}
           <BreakdownPanel
+            onFilter={onFilter}
             title="Sources"
             hint={SOURCES_HINT}
             tabs={[
@@ -274,17 +322,20 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
                 value: "channels",
                 label: "Channel",
                 kind: "channel",
+                filter: "channel",
                 ...breakdowns.channels,
               },
               {
                 value: "referrers",
                 label: "Referrer",
                 kind: "referrer",
+                filter: "referrer",
                 ...breakdowns.referrers,
               },
             ]}
           />
           <BreakdownPanel
+            onFilter={onFilter}
             title="Devices"
             hint={BAR_BASIS_HINT}
             tabs={[
@@ -292,15 +343,17 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
                 value: "device",
                 label: "Device",
                 kind: "device",
+                filter: "device",
                 ...breakdowns.devices,
               },
               {
                 value: "browser",
                 label: "Browser",
                 kind: "browser",
+                filter: "browser",
                 ...breakdowns.browsers,
               },
-              { value: "os", label: "OS", kind: "os", ...breakdowns.os },
+              { value: "os", label: "OS", kind: "os", filter: "os", ...breakdowns.os },
             ]}
           />
           {/* Country and language are two answers, not one. This panel was fed
@@ -308,6 +361,7 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
               gave it real edge-header geography; they disagree often, and the
               pair of them is the point. */}
           <BreakdownPanel
+            onFilter={onFilter}
             title="Countries"
             hint={BAR_BASIS_HINT}
             tabs={[
@@ -315,11 +369,13 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
                 value: "countries",
                 label: "Country",
                 kind: "country",
+                filter: "country",
                 ...breakdowns.countries,
               },
             ]}
           />
           <BreakdownPanel
+            onFilter={onFilter}
             title="Languages"
             hint={BAR_BASIS_HINT}
             tabs={[
@@ -327,6 +383,7 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
                 value: "locales",
                 label: "Language",
                 kind: "locale",
+                filter: "locale",
                 ...breakdowns.locales,
               },
             ]}
@@ -344,35 +401,41 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
               against, with the site's whole audience in its Daily visitors
               column under a card headed Campaigns. */}
           <BreakdownPanel
+            onFilter={onFilter}
             title="Campaigns"
             hint={CAMPAIGNS_HINT}
             tabs={[
               {
                 value: "utm-source",
+                filter: "utm_source",
                 label: "Source",
                 kind: "campaign",
                 ...breakdowns.utmSources,
               },
               {
                 value: "utm-medium",
+                filter: "utm_medium",
                 label: "Medium",
                 kind: "campaign",
                 ...breakdowns.utmMediums,
               },
               {
                 value: "utm-campaign",
+                filter: "utm_campaign",
                 label: "Campaign",
                 kind: "campaign",
                 ...breakdowns.utmCampaigns,
               },
               {
                 value: "utm-term",
+                filter: "utm_term",
                 label: "Term",
                 kind: "campaign",
                 ...breakdowns.utmTerms,
               },
               {
                 value: "utm-content",
+                filter: "utm_content",
                 label: "Content",
                 kind: "campaign",
                 ...breakdowns.utmContents,

@@ -251,7 +251,9 @@ describe("breakdowns", () => {
 
     const { locales } = await metrics.breakdowns("wid", window);
 
-    expect(locales.rows).toEqual([{ element: "English (United States)", count: 5, unique: 3 }]);
+    expect(locales.rows).toEqual([
+      { element: "English (United States)", count: 5, unique: 3, values: ["en-US"] },
+    ]);
   });
 
   it("leaves a language tag with no region unqualified", async () => {
@@ -676,5 +678,68 @@ describe("metric semantics", () => {
     expect(text).toContain(`"events"."created_at" >= $`);
     expect(text).toContain(`"events"."created_at" < $`);
     expect(text).not.toContain(`"events"."created_at" <= $`);
+  });
+});
+
+describe("dimension filters", () => {
+  it("matches a view dimension on the row itself, through the bucket's coalesce", async () => {
+    const { text, params } = await statementFor(() => {
+      return metrics.statistics("wid", {
+        ...window,
+        dimensions: [{ key: "country", values: ["IT", ""] }],
+      });
+    });
+
+    expect(text).toContain(`coalesce("events"."country", '') IN (`);
+    expect(params).toEqual(expect.arrayContaining(["IT", ""]));
+    expect(text).not.toContain("is_new_session");
+  });
+
+  it("matches an acquisition dimension by the session's opening pageview", async () => {
+    const { text, params } = await statementFor(() => {
+      return metrics.statistics("wid", {
+        ...window,
+        dimensions: [
+          { key: "channel", values: ["search"] },
+          { key: "utm_source", values: ["newsletter"] },
+        ],
+      });
+    });
+
+    expect(text).toContain(`"events"."session_id" IN (`);
+    expect(text).toContain("s.is_new_session");
+    expect(text).toContain(`coalesce("s"."channel", '') IN (`);
+    expect(text).toContain(`coalesce("s"."utm_source", '') IN (`);
+    // One subquery for every acquisition filter, not one each.
+    expect(text.match(/"session_id" IN \(/g)).toHaveLength(1);
+    // Reaches back a day for visits already running when the window opened.
+    expect(params).toContainEqual(new Date(window.start - 86_400_000));
+  });
+
+  it("applies the filters to every panel and the chart", async () => {
+    const dimensions = [{ key: "browser" as const, values: ["Firefox"] }];
+
+    await metrics.breakdowns("wid", { ...window, dimensions });
+    await metrics.timeseries("wid", { ...window, dimensions, unit: "day", tz: "UTC" });
+    await metrics.customEvents("wid", { ...window, dimensions });
+
+    for (const { text } of statements) {
+      expect(text).toContain(`coalesce("events"."browser", '') IN (`);
+    }
+  });
+
+  it("carries the stored tag behind a locale's display name", async () => {
+    answer(`coalesce("locale"`, [
+      ["zh", 3, 1],
+      ["zh-Hans", 2, 1],
+    ]);
+
+    const panels = await metrics.breakdowns("wid", window);
+
+    expect(
+      panels.locales.rows.map((row) => {
+        return row.values;
+      }),
+    ).toEqual([["zh"], ["zh-Hans"]]);
   });
 });

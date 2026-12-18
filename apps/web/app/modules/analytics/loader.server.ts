@@ -1,3 +1,4 @@
+import { parseFilters } from "./filters";
 import * as metrics from "./metrics.server";
 // Straight from the query layer rather than through metrics: it is the module
 // that hands `tz` to Postgres, so the rule the loader turns into a 400 and the
@@ -204,6 +205,8 @@ export function resolveFilters(url: URL) {
     tz,
     from,
     to,
+    // Applied to both windows alike, so a trend compares like with like.
+    dimensions: parseFilters(url.searchParams),
     // Derived from the span rather than carried by the range, so a custom
     // window of a day buckets the same way the 24 hour preset does.
     unit: span <= HOURLY_MAX_SPAN ? ("hour" as const) : ("day" as const),
@@ -239,11 +242,12 @@ export function resolveFilters(url: URL) {
  */
 export async function loadDashboard(wid: string, url: URL) {
   const filters = resolveFilters(url);
-  const window = { start: filters.from, end: filters.to };
+  const { dimensions } = filters;
+  const window = { start: filters.from, end: filters.to, dimensions };
 
   const [stats, previousStats, series, breakdowns, events] = await Promise.all([
     metrics.statistics(wid, window),
-    metrics.statistics(wid, filters.previous),
+    metrics.statistics(wid, { ...filters.previous, dimensions }),
     metrics.timeseries(wid, { ...window, unit: filters.unit, tz: filters.tz }),
     metrics.breakdowns(wid, window),
     metrics.customEvents(wid, window),
@@ -255,6 +259,7 @@ export async function loadDashboard(wid: string, url: URL) {
     to: filters.to,
     unit: filters.unit,
     tz: filters.tz,
+    filters: dimensions,
     stats,
     previousStats,
     series,
