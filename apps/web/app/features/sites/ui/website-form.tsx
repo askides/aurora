@@ -57,36 +57,54 @@ function copyToClipboard(text: string, message: string) {
   );
 }
 
-export function WebsiteForm({
-  isNew = false,
+function FormError({ error }: { error?: string }) {
+  if (!error) {
+    return null;
+  }
+
+  return (
+    <Alert variant="destructive">
+      <TriangleAlertIcon />
+      <AlertTitle>{error}</AlertTitle>
+    </Alert>
+  );
+}
+
+function SaveButton({ intent }: { intent: string }) {
+  const navigation = useNavigation();
+  const isSubmitting = navigation.formData?.get("intent") === intent;
+
+  return (
+    <div className="flex justify-end">
+      <Button type="submit" disabled={isSubmitting}>
+        {isSubmitting && <Spinner />}
+        Save changes
+      </Button>
+    </div>
+  );
+}
+
+/** Name, address and sharing. Saved on its own, apart from the exclusions. */
+export function GeneralForm({
   values = NO_VALUES,
   error,
   shareLink,
-  snippet,
   embed,
 }: {
-  isNew?: boolean;
   values?: WebsiteFormValues;
   error?: string;
   shareLink?: string;
-  snippet?: string;
   /** The iframe that shows the public dashboard on another site. */
   embed?: string;
 }) {
-  const navigation = useNavigation();
-  const isSubmitting = navigation.state === "submitting";
   // Mirrors the uncontrolled switch so the share link appears the moment it is
   // turned on, without waiting for a save round-trip.
   const [isPublic, setIsPublic] = useState(values.is_public ?? false);
 
   return (
     <Form method="post" className="flex flex-col gap-4">
-      {error && (
-        <Alert variant="destructive">
-          <TriangleAlertIcon />
-          <AlertTitle>{error}</AlertTitle>
-        </Alert>
-      )}
+      <input type="hidden" name="intent" value="general" />
+      <FormError error={error} />
 
       <Card>
         <CardHeader>
@@ -130,37 +148,13 @@ export function WebsiteForm({
         </CardContent>
       </Card>
 
-      {!isNew && (
+      {isPublic && (shareLink || embed) && (
         <Card>
           <CardHeader>
-            <CardTitle>Install</CardTitle>
+            <CardTitle>Sharing</CardTitle>
           </CardHeader>
           <CardContent>
             <FieldGroup>
-              <Field>
-                <FieldTitle>Tracking snippet</FieldTitle>
-                <div className="relative">
-                  <pre className="overflow-x-auto rounded-lg bg-muted px-3 py-2 pr-11 font-mono text-xs leading-6">
-                    {snippet}
-                  </pre>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-sm"
-                    aria-label="Copy snippet"
-                    className="absolute top-1 right-1"
-                    onClick={() => {
-                      return copyToClipboard(snippet ?? "", "Snippet copied");
-                    }}
-                  >
-                    <CopyIcon />
-                  </Button>
-                </div>
-                <FieldDescription>
-                  Paste this in the &lt;head&gt; of every page you want to track.
-                </FieldDescription>
-              </Field>
-
               {isPublic && shareLink && (
                 <Field>
                   <FieldTitle>Public link</FieldTitle>
@@ -219,7 +213,60 @@ export function WebsiteForm({
         </Card>
       )}
 
-      {!isNew && (
+      <SaveButton intent="general" />
+    </Form>
+  );
+}
+
+/** The snippet to paste, and what ingest should leave out. */
+export function TrackingForm({
+  values = NO_VALUES,
+  error,
+  snippet,
+}: {
+  values?: WebsiteFormValues;
+  error?: string;
+  snippet?: string;
+}) {
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>Install</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <FieldGroup>
+            <Field>
+              <FieldTitle>Tracking snippet</FieldTitle>
+              <div className="relative">
+                <pre className="overflow-x-auto rounded-lg bg-muted px-3 py-2 pr-11 font-mono text-xs leading-6">
+                  {snippet}
+                </pre>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label="Copy snippet"
+                  className="absolute top-1 right-1"
+                  onClick={() => {
+                    return copyToClipboard(snippet ?? "", "Snippet copied");
+                  }}
+                >
+                  <CopyIcon />
+                </Button>
+              </div>
+              <FieldDescription>
+                Paste this in the &lt;head&gt; of every page you want to track.
+              </FieldDescription>
+            </Field>
+          </FieldGroup>
+        </CardContent>
+      </Card>
+
+      <Form method="post" className="flex flex-col gap-4">
+        <input type="hidden" name="intent" value="exclusions" />
+        <FormError error={error} />
+
         <Card>
           <CardHeader>
             <CardTitle>Exclusions</CardTitle>
@@ -274,14 +321,9 @@ export function WebsiteForm({
             </FieldGroup>
           </CardContent>
         </Card>
-      )}
 
-      <div className="flex justify-end">
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting && <Spinner />}
-          {isNew ? "Add website" : "Save changes"}
-        </Button>
-      </div>
-    </Form>
+        <SaveButton intent="exclusions" />
+      </Form>
+    </>
   );
 }

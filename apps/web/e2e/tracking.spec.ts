@@ -283,7 +283,7 @@ test.describe("tracking", () => {
   }) => {
     const colleague = await visitor();
 
-    await page.goto(`/websites/${site.id}/edit`);
+    await page.goto(`/websites/${site.id}/edit?section=tracking`);
     await page.getByLabel("IP addresses").fill(`${colleague.ip}\n192.0.2.0/24`);
     await page.getByLabel("Pages").fill("/admin/*");
     await page.getByRole("button", { name: "Save changes" }).click();

@@ -3,7 +3,7 @@ import { APP_URL } from "./support/env";
 import { expect, test } from "./support/fixtures";
 
 async function createKey(page: Page, name: string) {
-  await page.goto("/account");
+  await page.goto("/account?section=api-keys");
   await page.getByLabel("Key name").fill(name);
   await page.getByRole("button", { name: "Create key" }).click();
   await expect(page.getByText("Copy this key now. It will not be shown again.")).toBeVisible();
