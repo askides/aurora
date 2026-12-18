@@ -1,33 +1,21 @@
 import { CalendarIcon } from "lucide-react";
 import { useState } from "react";
 import type { DateRange } from "react-day-picker";
+import { useIsMobile } from "~/shared/hooks/use-mobile";
+import { formatDateRange } from "~/shared/lib/format";
 import { Button } from "~/shared/ui/button";
 import { ButtonGroup } from "~/shared/ui/button-group";
 import { Calendar } from "~/shared/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "~/shared/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/shared/ui/tooltip";
-import { useIsMobile } from "~/shared/hooks/use-mobile";
-import { formatDateRange } from "~/shared/lib/format";
-import {
-  CUSTOM_RANGE,
-  RANGES,
-  type RangeKey,
-  type RangeSelection,
-} from "../range";
-import {
-  endOfZonedDayExclusive,
-  startOfZonedDay,
-  zonedCalendarDay,
-} from "../timezone";
+import { CUSTOM_RANGE, RANGES, type RangeKey, type RangeSelection } from "../range";
+import { endOfZonedDayExclusive, startOfZonedDay, zonedCalendarDay } from "../timezone";
 
 /**
  * The toolbar is dense, so the segments carry the short label and the tooltip
  * carries the full one.
  */
-const PRESETS = Object.entries(RANGES) as [
-  RangeKey,
-  (typeof RANGES)[RangeKey],
-][];
+const PRESETS = Object.entries(RANGES) as [RangeKey, (typeof RANGES)[RangeKey]][];
 
 export function RangePicker({
   range,
@@ -63,7 +51,7 @@ export function RangePicker({
               // the picker has disabled as being in the future.
               to: zonedCalendarDay(to - 1, tz),
             }
-          : undefined
+          : undefined,
       );
     }
 
@@ -114,7 +102,9 @@ export function RangePicker({
                   variant={active ? "secondary" : "ghost"}
                   aria-label={preset.label}
                   aria-pressed={active}
-                  onClick={() => onChange({ range: key })}
+                  onClick={() => {
+                    return onChange({ range: key });
+                  }}
                 >
                   {preset.short}
                 </Button>
@@ -128,11 +118,7 @@ export function RangePicker({
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger
           render={
-            <Button
-              size="sm"
-              variant={custom ? "secondary" : "ghost"}
-              aria-pressed={custom}
-            >
+            <Button size="sm" variant={custom ? "secondary" : "ghost"} aria-pressed={custom}>
               <CalendarIcon />
               {custom ? formatDateRange(from, to, tz) : "Custom"}
             </Button>
@@ -162,9 +148,7 @@ export function RangePicker({
 
           <div className="flex items-center justify-between gap-3 border-t p-2.5">
             <span className="text-xs text-muted-foreground">
-              {preview
-                ? formatDateRange(preview.from, preview.to, tz)
-                : "Pick a start and end day"}
+              {preview ? formatDateRange(preview.from, preview.to, tz) : "Pick a start and end day"}
             </span>
 
             <Button size="sm" disabled={!draft?.from} onClick={apply}>

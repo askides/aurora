@@ -46,9 +46,7 @@ const BASE: Record<string, string> = {
  * against in the first place.
  */
 export function corsHeaders(origin?: string | null): Record<string, string> {
-  return origin && origin !== "null"
-    ? { ...BASE, "Access-Control-Allow-Origin": origin }
-    : BASE;
+  return origin && origin !== "null" ? { ...BASE, "Access-Control-Allow-Origin": origin } : BASE;
 }
 
 /**

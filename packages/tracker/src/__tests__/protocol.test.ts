@@ -13,9 +13,13 @@ describe("non-http documents", () => {
     vi.stubGlobal("navigator", {
       language: "en-US",
       doNotTrack: null,
-      sendBeacon: () => true,
+      sendBeacon: () => {
+        return true;
+      },
     });
-    vi.stubGlobal("fetch", () => Promise.resolve());
+    vi.stubGlobal("fetch", () => {
+      return Promise.resolve();
+    });
     vi.resetModules();
   });
 

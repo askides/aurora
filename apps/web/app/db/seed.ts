@@ -1,9 +1,9 @@
-import { events, users, websites } from "./schema";
+import { createHash } from "node:crypto";
 import { faker } from "@faker-js/faker";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { createHash } from "node:crypto";
 import { Pool } from "pg";
 import { createId } from "./id";
+import { events, users, websites } from "./schema";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -32,12 +32,7 @@ type EventRow = typeof events.$inferInsert;
 
 type Device = Pick<
   EventRow,
-  | "browser"
-  | "browser_version"
-  | "os"
-  | "os_version"
-  | "device"
-  | "screen_class"
+  "browser" | "browser_version" | "os" | "os_version" | "device" | "screen_class"
 >;
 
 type Place = Pick<EventRow, "country" | "locale">;
@@ -329,10 +324,7 @@ function visitorId(utcDate: string, wid: string, person: number) {
     .slice(0, 22);
 }
 
-function generate(
-  website: { id: string },
-  paths: { weight: number; value: string }[]
-) {
+function generate(website: { id: string }, paths: { weight: number; value: string }[]) {
   const rows: EventRow[] = [];
   const now = Date.now();
   const startOfToday = Math.floor(now / DAY_MS) * DAY_MS;
@@ -346,8 +338,9 @@ function generate(
     // A slow ramp with a weekend dip, so the window-over-window comparison on
     // the dashboard has a trend to report instead of flat noise.
     const growth = 0.55 + (0.45 * (DAYS - daysAgo)) / DAYS;
+
     const sessions = Math.round(
-      faker.number.int({ min: 14, max: 26 }) * growth * (weekend ? 0.6 : 1)
+      faker.number.int({ min: 14, max: 26 }) * growth * (weekend ? 0.6 : 1),
     );
 
     // A person visiting twice in a day is one unique visitor, and the ingest
@@ -365,8 +358,8 @@ function generate(
       const place = PLACES[(person * 7) % PLACES.length];
       const source = faker.helpers.weightedArrayElement(SOURCES);
 
-      const [fromHour, toHour] =
-        faker.helpers.weightedArrayElement(START_HOURS);
+      const [fromHour, toHour] = faker.helpers.weightedArrayElement(START_HOURS);
+
       let at =
         dayStart +
         faker.number.int({ min: fromHour, max: toHour }) * HOUR_MS +
@@ -435,15 +428,9 @@ function generate(
             ...device,
             ...place,
             props: propsFor(name),
-            revenue: paid
-              ? faker.number.float({ min: 9, max: 499, fractionDigits: 2 })
-              : null,
-            currency: paid
-              ? faker.helpers.arrayElement(["EUR", "USD", "GBP"])
-              : null,
-            created_at: new Date(
-              at + faker.number.int({ min: 1_000, max: 30_000 })
-            ),
+            revenue: paid ? faker.number.float({ min: 9, max: 499, fractionDigits: 2 }) : null,
+            currency: paid ? faker.helpers.arrayElement(["EUR", "USD", "GBP"]) : null,
+            created_at: new Date(at + faker.number.int({ min: 1_000, max: 30_000 })),
           });
         }
 
@@ -484,32 +471,33 @@ async function main() {
   // months of traffic on top of the first and every figure would double.
   if (!user) {
     console.log("user already present, nothing to seed");
+
     return;
   }
 
   const created = await db
     .insert(websites)
     .values(
-      SITES.map((site) => ({
-        name: site.name,
-        url: site.url,
-        is_public: site.is_public,
-        user_id: user.id,
-      }))
+      SITES.map((site) => {
+        return {
+          name: site.name,
+          url: site.url,
+          is_public: site.is_public,
+          user_id: user.id,
+        };
+      }),
     )
     .returning();
 
-  const rows = created.flatMap((website, index) =>
-    generate(website, SITES[index].paths)
-  );
+  const rows = created.flatMap((website, index) => {
+    return generate(website, SITES[index].paths);
+  });
 
   for (const batch of batches(rows, 500)) {
     await db.insert(events).values(batch);
   }
 
-  console.log(
-    `${user.email}: ${created.length} websites, ${rows.length} events over ${DAYS} days`
-  );
+  console.log(`${user.email}: ${created.length} websites, ${rows.length} events over ${DAYS} days`);
 }
 
 main()

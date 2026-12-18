@@ -1,6 +1,6 @@
-import { events, type EventType } from "~/db/schema";
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { events, type EventType } from "~/db/schema";
 import { db } from "~/shared/lib/db.server";
 import { assertTimeseriesUnit, isValidTimeZone } from "./timezone";
 import type { Breakdown, Breakdowns, Statistics, TimeseriesRow } from "./types";
@@ -95,12 +95,9 @@ export function assertZoneName(tz: string) {
  * the site's own `aurora()` calls happen to fire", which is the number the
  * headline tile claims to be showing.
  */
-const scopedTo = (wid: string, type: EventType, filters: DateFilters) =>
-  and(
-    eq(events.website_id, wid),
-    eq(events.type, type),
-    ...withinRange(filters)
-  );
+const scopedTo = (wid: string, type: EventType, filters: DateFilters) => {
+  return and(eq(events.website_id, wid), eq(events.type, type), ...withinRange(filters));
+};
 /**
  * Metrics
  *
@@ -203,9 +200,7 @@ const BREAKDOWN_SCOPES = {
 
 export type BreakdownDimension = keyof typeof BREAKDOWN_SCOPES;
 
-export const BREAKDOWN_DIMENSIONS = Object.keys(
-  BREAKDOWN_SCOPES
-) as BreakdownDimension[];
+export const BREAKDOWN_DIMENSIONS = Object.keys(BREAKDOWN_SCOPES) as BreakdownDimension[];
 
 /**
  * Panels fold their list at eight rows and the tail of `path` or `utm_term` is
@@ -247,7 +242,7 @@ const BREAKDOWN_LIMIT = 100;
 export async function getWebsiteBreakdown(
   wid: string,
   dimension: BreakdownDimension,
-  filters: DateFilters = {}
+  filters: DateFilters = {},
 ): Promise<Breakdown> {
   const { column, unit, empty } = BREAKDOWN_SCOPES[dimension];
 
@@ -276,8 +271,8 @@ export async function getWebsiteBreakdown(
         // holding '' rather than null, which the two spellings would otherwise
         // disagree about. One more heap-side qual on rows the range scan has
         // already fetched; on a site with no campaigns it removes all of them.
-        empty === "omitted" ? sql`coalesce(${column}, '') <> ''` : undefined
-      )
+        empty === "omitted" ? sql`coalesce(${column}, '') <> ''` : undefined,
+      ),
     )
     // By ordinal: drizzle renders a column unqualified inside an sql template
     // and qualified in a groupBy position, so naming the bucket here would
@@ -339,7 +334,7 @@ export type CustomEventRow = {
  */
 export async function getWebsiteCustomEvents(
   wid: string,
-  filters: DateFilters = {}
+  filters: DateFilters = {},
 ): Promise<CustomEventRow[]> {
   const scope = scopedTo(wid, "event", filters);
 
@@ -397,12 +392,14 @@ export async function getWebsiteCustomEvents(
     order by goals.count desc, goals.name asc
   `);
 
-  return result.rows.map((row) => ({
-    name: row.name,
-    count: Number(row.count),
-    unique: Number(row.unique),
-    revenue: row.revenue ?? [],
-  }));
+  return result.rows.map((row) => {
+    return {
+      name: row.name,
+      count: Number(row.count),
+      unique: Number(row.unique),
+      revenue: row.revenue ?? [],
+    };
+  });
 }
 
 /**
@@ -438,7 +435,7 @@ export async function getWebsiteCustomEvents(
  */
 export async function getWebsiteStatistics(
   wid: string,
-  filters: DateFilters = {}
+  filters: DateFilters = {},
 ): Promise<Statistics> {
   const [row] = await db
     .select({
@@ -499,8 +496,8 @@ function bucketAt(value: string | Date): Date {
       value.getHours(),
       value.getMinutes(),
       value.getSeconds(),
-      value.getMilliseconds()
-    )
+      value.getMilliseconds(),
+    ),
   );
 }
 
@@ -530,7 +527,7 @@ function bucketAt(value: string | Date): Date {
  */
 export async function getWebsiteViewsTimeSeries(
   wid: string,
-  filters: { start: number; end: number; unit: string; tz: string }
+  filters: { start: number; end: number; unit: string; tz: string },
 ): Promise<TimeseriesRow[]> {
   const unit = assertTimeseriesUnit(filters.unit);
   const tz = assertZoneName(filters.tz);
@@ -557,8 +554,10 @@ export async function getWebsiteViewsTimeSeries(
     order by series.ts
   `);
 
-  return result.rows.map((row) => ({
-    ts: bucketAt(row.ts),
-    count: Number(row.count),
-  }));
+  return result.rows.map((row) => {
+    return {
+      ts: bucketAt(row.ts),
+      count: Number(row.count),
+    };
+  });
 }

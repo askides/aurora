@@ -1,6 +1,6 @@
 import { InfoIcon } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "~/shared/ui/popover";
 import { cn } from "~/shared/lib/utils";
+import { Popover, PopoverContent, PopoverTrigger } from "~/shared/ui/popover";
 
 /**
  * Why every visitor figure on the dashboard is a count of visitor-*days*.
@@ -66,7 +66,7 @@ export function MetricHint({
         aria-label={`${about}: how this is measured`}
         className={cn(
           "rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
-          className
+          className,
         )}
       >
         <InfoIcon className="size-3.5" />

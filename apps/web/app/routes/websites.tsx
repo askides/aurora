@@ -1,10 +1,9 @@
 import { Globe, Lock, MoreHorizontal, Plus } from "lucide-react";
 import { Link } from "react-router";
+import { requireUser } from "~/modules/auth/session.server";
 import { AddWebsiteSheet } from "~/modules/websites/components/add-website-sheet";
-import {
-  DAILY_VISITORS_HINT,
-  MetricHint,
-} from "~/shared/components/metric-hint";
+import { getUserWebsitesOverview, OVERVIEW_DAYS } from "~/modules/websites/queries.server";
+import { DAILY_VISITORS_HINT, MetricHint } from "~/shared/components/metric-hint";
 import {
   Page,
   PageActions,
@@ -14,6 +13,7 @@ import {
   PageTitle,
 } from "~/shared/components/page-header";
 import { Sparkline } from "~/shared/components/sparkline";
+import { formatCompactNumber, formatNumber, initials } from "~/shared/lib/format";
 import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
 import { Card } from "~/shared/ui/card";
@@ -31,27 +31,12 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "~/shared/ui/empty";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "~/shared/ui/table";
-import {
-  formatCompactNumber,
-  formatNumber,
-  initials,
-} from "~/shared/lib/format";
-import {
-  getUserWebsitesOverview,
-  OVERVIEW_DAYS,
-} from "~/modules/websites/queries.server";
-import { requireUser } from "~/modules/auth/session.server";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/shared/ui/table";
 import type { Route } from "./+types/websites";
 
-export const meta = () => [{ title: "Websites — Aurora" }];
+export const meta = () => {
+  return [{ title: "Websites — Aurora" }];
+};
 
 const RECEIVING_WINDOW = 24 * 60 * 60 * 1000;
 
@@ -62,20 +47,20 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   return {
     days: OVERVIEW_DAYS,
-    websites: sites.map((site) => ({
-      id: site.id,
-      name: site.name,
-      url: site.url,
-      is_public: site.is_public,
-      views: site.views,
-      visitors: site.visitors,
-      spark: site.spark,
-      // Deciding this against the clock during render would make the server
-      // markup and the hydrated markup disagree, so it is resolved once here.
-      receiving:
-        site.lastEventAt !== null &&
-        now - site.lastEventAt.getTime() < RECEIVING_WINDOW,
-    })),
+    websites: sites.map((site) => {
+      return {
+        id: site.id,
+        name: site.name,
+        url: site.url,
+        is_public: site.is_public,
+        views: site.views,
+        visitors: site.visitors,
+        spark: site.spark,
+        // Deciding this against the clock during render would make the server
+        // markup and the hydrated markup disagree, so it is resolved once here.
+        receiving: site.lastEventAt !== null && now - site.lastEventAt.getTime() < RECEIVING_WINDOW,
+      };
+    }),
   };
 }
 
@@ -117,8 +102,8 @@ export default function Websites({ loaderData }: Route.ComponentProps) {
             </EmptyMedia>
             <EmptyTitle>No websites yet</EmptyTitle>
             <EmptyDescription>
-              Add a website to start collecting pageviews. Aurora sets no
-              cookies and needs no consent banner.
+              Add a website to start collecting pageviews. Aurora sets no cookies and needs no
+              consent banner.
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
@@ -146,9 +131,7 @@ export default function Websites({ loaderData }: Route.ComponentProps) {
                 <TableHead numeric>
                   <span className="inline-flex items-center gap-1">
                     Daily visitors
-                    <MetricHint about="Daily visitors">
-                      {DAILY_VISITORS_HINT}
-                    </MetricHint>
+                    <MetricHint about="Daily visitors">{DAILY_VISITORS_HINT}</MetricHint>
                   </span>
                 </TableHead>
                 <TableHead>Status</TableHead>
@@ -158,96 +141,85 @@ export default function Websites({ loaderData }: Route.ComponentProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {websites.map((website) => (
-                <TableRow key={website.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      {/* Stands in for a site logo — Aurora will not fetch a
+              {websites.map((website) => {
+                return (
+                  <TableRow key={website.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        {/* Stands in for a site logo — Aurora will not fetch a
                             favicon from a third party to get one. */}
-                      <span
-                        aria-hidden="true"
-                        className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border text-xs font-semibold text-muted-foreground"
-                      >
-                        {initials(website.name, 1)}
-                      </span>
-
-                      <div className="min-w-0">
-                        <Link
-                          to={`/websites/${website.id}/analytics`}
-                          className="block truncate font-medium hover:underline"
+                        <span
+                          aria-hidden="true"
+                          className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border text-xs font-semibold text-muted-foreground"
                         >
-                          {website.name}
-                        </Link>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {website.url}
+                          {initials(website.name, 1)}
                         </span>
+
+                        <div className="min-w-0">
+                          <Link
+                            to={`/websites/${website.id}/analytics`}
+                            className="block truncate font-medium hover:underline"
+                          >
+                            {website.name}
+                          </Link>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {website.url}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {/* A flat line and a row of zeros reads as "nothing yet"
+                    </TableCell>
+                    <TableCell>
+                      {/* A flat line and a row of zeros reads as "nothing yet"
                           only if you already know the site is live; say it. */}
-                    {website.receiving || website.views > 0 ? (
-                      <Sparkline
-                        data={website.spark}
-                        className="h-7 w-20 text-primary"
-                      />
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        Waiting for data
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell numeric title={formatNumber(website.views)}>
-                    {formatCompactNumber(website.views)}
-                  </TableCell>
-                  <TableCell numeric title={formatNumber(website.visitors)}>
-                    {formatCompactNumber(website.visitors)}
-                  </TableCell>
-                  <TableCell>
-                    {website.is_public ? (
-                      <Badge variant="outline">
-                        <Globe />
-                        Public
-                      </Badge>
-                    ) : (
-                      <Badge variant="secondary">
-                        <Lock />
-                        Private
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label="Website actions"
-                          />
-                        }
-                      >
-                        <MoreHorizontal />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-40">
-                        <DropdownMenuItem
+                      {website.receiving || website.views > 0 ? (
+                        <Sparkline data={website.spark} className="h-7 w-20 text-primary" />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Waiting for data</span>
+                      )}
+                    </TableCell>
+                    <TableCell numeric title={formatNumber(website.views)}>
+                      {formatCompactNumber(website.views)}
+                    </TableCell>
+                    <TableCell numeric title={formatNumber(website.visitors)}>
+                      {formatCompactNumber(website.visitors)}
+                    </TableCell>
+                    <TableCell>
+                      {website.is_public ? (
+                        <Badge variant="outline">
+                          <Globe />
+                          Public
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary">
+                          <Lock />
+                          Private
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
                           render={
-                            <Link to={`/websites/${website.id}/analytics`} />
+                            <Button variant="ghost" size="icon-sm" aria-label="Website actions" />
                           }
                         >
-                          View analytics
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          render={<Link to={`/websites/${website.id}/edit`} />}
-                        >
-                          Settings
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
+                          <MoreHorizontal />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-40">
+                          <DropdownMenuItem
+                            render={<Link to={`/websites/${website.id}/analytics`} />}
+                          >
+                            View analytics
+                          </DropdownMenuItem>
+                          <DropdownMenuItem render={<Link to={`/websites/${website.id}/edit`} />}>
+                            Settings
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </Card>

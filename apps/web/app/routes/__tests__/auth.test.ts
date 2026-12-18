@@ -2,31 +2,31 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // These route modules import the database and session layers at module scope;
 // most of what follows covers their form schemas, so both are stubbed.
-vi.mock("~/modules/auth/queries.server", () => ({
-  createUser: vi.fn(),
-  getUserByEmail: vi.fn(),
-  updateUser: vi.fn(),
-}));
+vi.mock("~/modules/auth/queries.server", () => {
+  return {
+    createUser: vi.fn(),
+    getUserByEmail: vi.fn(),
+    updateUser: vi.fn(),
+  };
+});
 
-vi.mock("~/modules/auth/session.server", () => ({
-  createUserSession: vi.fn(),
-  getCurrentUser: vi.fn(),
-  requireUser: vi.fn(),
-}));
+vi.mock("~/modules/auth/session.server", () => {
+  return {
+    createUserSession: vi.fn(),
+    getCurrentUser: vi.fn(),
+    requireUser: vi.fn(),
+  };
+});
 
 const { signInSchema } = await import("../signin");
 const { signupSchema, action: signupAction } = await import("../signup");
 const { accountSchema } = await import("../account");
-const { createUser, getUserByEmail } =
-  await import("~/modules/auth/queries.server");
-const { websiteSchema } =
-  await import("~/modules/websites/components/website-form");
+const { createUser, getUserByEmail } = await import("~/modules/auth/queries.server");
+const { websiteSchema } = await import("~/modules/websites/components/website-form");
 
 describe("signInSchema", () => {
   it("accepts a well formed credential pair", () => {
-    expect(
-      signInSchema.safeParse({ email: "a@b.com", password: "hunter22" }).success
-    ).toBe(true);
+    expect(signInSchema.safeParse({ email: "a@b.com", password: "hunter22" }).success).toBe(true);
   });
 
   it.each([
@@ -50,9 +50,7 @@ describe("signupSchema", () => {
   });
 
   it("requires at least 8 characters of password", () => {
-    expect(
-      signupSchema.safeParse({ ...valid, password: "short" }).success
-    ).toBe(false);
+    expect(signupSchema.safeParse({ ...valid, password: "short" }).success).toBe(false);
   });
 
   /**
@@ -69,22 +67,23 @@ describe("signupSchema", () => {
   });
 });
 
+function signupForm(fields: Record<string, string>) {
+  return {
+    request: new Request("https://aurora.test/signup", {
+      method: "POST",
+      body: new URLSearchParams(fields),
+    }),
+    params: {},
+    context: {},
+  };
+}
+
 /**
  * The two answers that only became reachable when /setup turned into an open
  * /signup: until then exactly one account was ever created per instance, so a
  * second person taking an address was not a case the route could meet.
  */
 describe("POST /signup", () => {
-  const form = (fields: Record<string, string>) =>
-    ({
-      request: new Request("https://aurora.test/signup", {
-        method: "POST",
-        body: new URLSearchParams(fields),
-      }),
-      params: {},
-      context: {},
-    }) as unknown as Parameters<typeof signupAction>[0];
-
   const valid = {
     firstname: "Renato",
     lastname: "Pozzi",
@@ -102,7 +101,7 @@ describe("POST /signup", () => {
   it("refuses an address that is already registered", async () => {
     vi.mocked(getUserByEmail).mockResolvedValue({ id: "u1" } as never);
 
-    await expect(signupAction(form(valid))).resolves.toEqual({
+    await expect(signupAction(signupForm(valid))).resolves.toEqual({
       error: "An account with that email already exists.",
     });
     expect(createUser).not.toHaveBeenCalled();
@@ -114,10 +113,10 @@ describe("POST /signup", () => {
     vi.mocked(createUser).mockRejectedValue(
       Object.assign(new Error("insert failed"), {
         cause: { code: "23505" },
-      })
+      }),
     );
 
-    await expect(signupAction(form(valid))).resolves.toEqual({
+    await expect(signupAction(signupForm(valid))).resolves.toEqual({
       error: "An account with that email already exists.",
     });
   });
@@ -125,23 +124,23 @@ describe("POST /signup", () => {
   it("lets anything else through as a 500 rather than a form error", async () => {
     vi.mocked(createUser).mockRejectedValue(new Error("connection reset"));
 
-    await expect(signupAction(form(valid))).rejects.toThrow("connection reset");
+    await expect(signupAction(signupForm(valid))).rejects.toThrow("connection reset");
   });
 
   it("checks the address it will insert, not the one that was typed", async () => {
     vi.mocked(createUser).mockResolvedValue({ id: "u1" } as never);
 
-    await signupAction(form({ ...valid, email: "  Taken@Example.COM " }));
+    await signupAction(signupForm({ ...valid, email: "  Taken@Example.COM " }));
 
     expect(getUserByEmail).toHaveBeenCalledWith("taken@example.com");
     expect(createUser).toHaveBeenCalledWith(
-      expect.objectContaining({ email: "taken@example.com" })
+      expect.objectContaining({ email: "taken@example.com" }),
     );
   });
 
   it("rejects a mistyped confirmation before touching the database", async () => {
     await expect(
-      signupAction(form({ ...valid, confirmPassword: "supersecret2" }))
+      signupAction(signupForm({ ...valid, confirmPassword: "supersecret2" })),
     ).resolves.toEqual({ error: "Passwords do not match." });
     expect(getUserByEmail).not.toHaveBeenCalled();
   });
@@ -151,15 +150,11 @@ describe("accountSchema", () => {
   const base = { firstname: "A", lastname: "B", email: "a@b.com" };
 
   it("treats a blank password as 'keep the current one'", () => {
-    expect(accountSchema.safeParse({ ...base, password: "" }).success).toBe(
-      true
-    );
+    expect(accountSchema.safeParse({ ...base, password: "" }).success).toBe(true);
   });
 
   it("still enforces the minimum when a password is supplied", () => {
-    expect(accountSchema.safeParse({ ...base, password: "abc" }).success).toBe(
-      false
-    );
+    expect(accountSchema.safeParse({ ...base, password: "abc" }).success).toBe(false);
   });
 });
 
@@ -170,11 +165,9 @@ describe("websiteSchema", () => {
         name: "Blog",
         url: "https://example.com",
         is_public: false,
-      }).success
+      }).success,
     ).toBe(true);
 
-    expect(
-      websiteSchema.safeParse({ name: "", url: "x", is_public: true }).success
-    ).toBe(false);
+    expect(websiteSchema.safeParse({ name: "", url: "x", is_public: true }).success).toBe(false);
   });
 });

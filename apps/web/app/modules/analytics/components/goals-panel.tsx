@@ -1,5 +1,11 @@
 import { Target } from "lucide-react";
 import { useState } from "react";
+import { MetricHint } from "~/shared/components/metric-hint";
+import { formatCompactNumber, formatMoney, formatNumber } from "~/shared/lib/format";
+import { Button } from "~/shared/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "~/shared/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "~/shared/ui/empty";
+import type { CustomEventRow } from "../types";
 import {
   BAR_BASIS_HINT,
   COLLAPSED_ROWS,
@@ -9,22 +15,6 @@ import {
   ROW_CAP,
   TruncationNote,
 } from "./panel";
-import { MetricHint } from "~/shared/components/metric-hint";
-import { Button } from "~/shared/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "~/shared/ui/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "~/shared/ui/empty";
-import {
-  formatCompactNumber,
-  formatMoney,
-  formatNumber,
-} from "~/shared/lib/format";
-import type { CustomEventRow } from "../types";
 
 /**
  * Goals: the named events a site reports itself through `aurora()`.
@@ -77,23 +67,22 @@ function GoalRow({ row, maxCount }: { row: CustomEventRow; maxCount: number }) {
             // identifiable from its first characters, whereas a truncated
             // amount is worse than no amount.
             <ul className="flex shrink-0 items-center gap-x-2.5 pl-1 text-xs text-muted-foreground">
-              {row.revenue.map((entry) => (
-                <li key={entry.currency} className="num">
-                  {formatMoney(entry.total, entry.currency)}
-                </li>
-              ))}
+              {row.revenue.map((entry) => {
+                return (
+                  <li key={entry.currency} className="num">
+                    {formatMoney(entry.total, entry.currency)}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </span>
       </th>
-      <td
-        className="num relative px-2 py-1.5 text-right"
-        title={formatNumber(row.count)}
-      >
+      <td className="relative px-2 py-1.5 text-right num" title={formatNumber(row.count)}>
         {formatCompactNumber(row.count)}
       </td>
       <td
-        className="num relative px-2 py-1.5 text-right text-muted-foreground"
+        className="relative px-2 py-1.5 text-right num text-muted-foreground"
         title={formatNumber(row.unique)}
       >
         {formatCompactNumber(row.unique)}
@@ -132,8 +121,8 @@ export function GoalsPanel({ rows }: { rows: CustomEventRow[] }) {
               <EmptyTitle>No goals in this range</EmptyTitle>
               <EmptyDescription>
                 Goals are the events your own site reports. Call{" "}
-                <code>aurora(&quot;signup&quot;)</code> to count one, and pass a
-                revenue amount to see what it earned.
+                <code>aurora(&quot;signup&quot;)</code> to count one, and pass a revenue amount to
+                see what it earned.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -147,23 +136,25 @@ export function GoalsPanel({ rows }: { rows: CustomEventRow[] }) {
                     is what keeps the folded list from reshuffling between
                     renders. */}
                 <tbody>
-                  {visible.map((row) => (
-                    <GoalRow key={row.name} row={row} maxCount={maxCount} />
-                  ))}
+                  {visible.map((row) => {
+                    return <GoalRow key={row.name} row={row} maxCount={maxCount} />;
+                  })}
                 </tbody>
               </table>
             </div>
 
-            {expanded && capped && (
-              <TruncationNote count={rows.length} by="events" />
-            )}
+            {expanded && capped && <TruncationNote count={rows.length} by="events" />}
 
             {rows.length > COLLAPSED_ROWS && (
               <Button
                 variant="ghost"
                 size="sm"
                 className="mt-1 w-full"
-                onClick={() => setExpanded((previous) => !previous)}
+                onClick={() => {
+                  return setExpanded((previous) => {
+                    return !previous;
+                  });
+                }}
               >
                 {expanded ? "Show less" : expandLabel(rows.length, capped)}
               </Button>

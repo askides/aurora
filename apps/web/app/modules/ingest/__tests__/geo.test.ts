@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { country } from "../geo.server";
 
-const headers = (init: Record<string, string>) => new Headers(init);
+const headers = (init: Record<string, string>) => {
+  return new Headers(init);
+};
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -22,9 +24,7 @@ describe("country", () => {
     // the country breakdown was whatever they typed.
     expect(country(headers({ "x-country-code": "VA" }))).toBeNull();
     expect(country(headers({ "x-geo-country": "VA" }))).toBeNull();
-    expect(
-      country(headers({ "cf-ipcountry": "IT", "x-country-code": "VA" }))
-    ).toBe("IT");
+    expect(country(headers({ "cf-ipcountry": "IT", "x-country-code": "VA" }))).toBe("IT");
   });
 
   it("reads the header a deployment names for itself", async () => {
@@ -40,18 +40,12 @@ describe("country", () => {
   });
 
   it("prefers the earlier header when several are set", () => {
-    expect(
-      country(headers({ "cf-ipcountry": "IT", "x-vercel-ip-country": "DE" }))
-    ).toBe("IT");
+    expect(country(headers({ "cf-ipcountry": "IT", "x-vercel-ip-country": "DE" }))).toBe("IT");
   });
 
   it("falls through a placeholder to a proxy that does know", () => {
-    expect(
-      country(headers({ "cf-ipcountry": "XX", "x-vercel-ip-country": "IT" }))
-    ).toBe("IT");
-    expect(
-      country(headers({ "cf-ipcountry": "T1", "x-vercel-ip-country": "IT" }))
-    ).toBe("IT");
+    expect(country(headers({ "cf-ipcountry": "XX", "x-vercel-ip-country": "IT" }))).toBe("IT");
+    expect(country(headers({ "cf-ipcountry": "T1", "x-vercel-ip-country": "IT" }))).toBe("IT");
   });
 
   it("rejects the placeholders outright", () => {

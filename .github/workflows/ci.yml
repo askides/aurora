@@ -232,8 +232,7 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
-          outputs:
-            type=image,name=ghcr.io/${{ github.repository
+          outputs: type=image,name=ghcr.io/${{ github.repository
             }},push-by-digest=true,name-canonical=true,push=true
           # Scoped per architecture. A shared scope would have the two legs
           # overwrite each other's layers, and every run would start cold.

@@ -1,12 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  clientIp,
-  clientKey,
-  SESSION_WINDOW_MS,
-  visitorId,
-} from "../visitor.server";
+import { clientIp, clientKey, SESSION_WINDOW_MS, visitorId } from "../visitor.server";
 
-const headers = (init: Record<string, string>) => new Headers(init);
+const headers = (init: Record<string, string>) => {
+  return new Headers(init);
+};
 
 const CLIENT = headers({
   "x-forwarded-for": "203.0.113.7",
@@ -29,9 +26,7 @@ describe("clientIp", () => {
     // both attacker-chosen: three requests, three "unique visitors".
     const spoofed = "9.9.9.9, 10.1.1.1, 203.0.113.7";
 
-    expect(clientIp(headers({ "x-forwarded-for": spoofed }))).toBe(
-      "203.0.113.7"
-    );
+    expect(clientIp(headers({ "x-forwarded-for": spoofed }))).toBe("203.0.113.7");
   });
 
   it("prefers the headers an edge overwrites over the one it appends to", () => {
@@ -43,12 +38,12 @@ describe("clientIp", () => {
         headers({
           "cf-connecting-ip": "203.0.113.9",
           "x-forwarded-for": "9.9.9.9",
-        })
-      )
+        }),
+      ),
     ).toBe("203.0.113.9");
-    expect(
-      clientIp(headers({ "x-real-ip": "203.0.113.10", "x-forwarded-for": "" }))
-    ).toBe("203.0.113.10");
+    expect(clientIp(headers({ "x-real-ip": "203.0.113.10", "x-forwarded-for": "" }))).toBe(
+      "203.0.113.10",
+    );
   });
 
   it("believes only the named header once a deployment names one", async () => {
@@ -63,12 +58,10 @@ describe("clientIp", () => {
           "cf-connecting-ip": "203.0.113.9",
           "x-real-ip": "9.9.9.9",
           "x-forwarded-for": "8.8.8.8",
-        })
-      )
+        }),
+      ),
     ).toBe("203.0.113.9");
-    expect(
-      configured.clientIp(headers({ "x-forwarded-for": "203.0.113.7" }))
-    ).toBe("");
+    expect(configured.clientIp(headers({ "x-forwarded-for": "203.0.113.7" }))).toBe("");
   });
 
   it("refuses anything that is not an address", () => {
@@ -80,17 +73,13 @@ describe("clientIp", () => {
   });
 
   it("reads IPv6 as readily as IPv4", () => {
-    expect(clientIp(headers({ "x-real-ip": "2001:db8::1" }))).toBe(
-      "2001:db8::1"
-    );
+    expect(clientIp(headers({ "x-real-ip": "2001:db8::1" }))).toBe("2001:db8::1");
   });
 
   it("falls through a header that carries nothing usable", () => {
-    expect(
-      clientIp(
-        headers({ "cf-connecting-ip": "unknown", "x-real-ip": "10.0.0.1" })
-      )
-    ).toBe("10.0.0.1");
+    expect(clientIp(headers({ "cf-connecting-ip": "unknown", "x-real-ip": "10.0.0.1" }))).toBe(
+      "10.0.0.1",
+    );
   });
 
   it("reports no address when nothing proxies the request", () => {
@@ -131,20 +120,18 @@ describe("visitorId", () => {
     const close = new Date("2026-08-04T23:59:59.999Z");
     const next = new Date("2026-08-05T00:00:00.000Z");
 
-    expect(visitorId(CLIENT, "site", open)).toBe(
-      visitorId(CLIENT, "site", close)
-    );
-    expect(visitorId(CLIENT, "site", next)).not.toBe(
-      visitorId(CLIENT, "site", close)
-    );
+    expect(visitorId(CLIENT, "site", open)).toBe(visitorId(CLIENT, "site", close));
+    expect(visitorId(CLIENT, "site", next)).not.toBe(visitorId(CLIENT, "site", close));
   });
 
   it("separates websites, addresses and user agents", () => {
     const base = visitorId(CLIENT, "site", NOON);
+
     const elsewhere = headers({
       "x-forwarded-for": "203.0.113.8",
       "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
     });
+
     const other = headers({
       "x-forwarded-for": "203.0.113.7",
       "user-agent": "Mozilla/5.0 (X11; Linux x86_64)",
@@ -156,16 +143,17 @@ describe("visitorId", () => {
   });
 
   it("cannot be split into fresh visitors by a forged forwarding header", () => {
-    const forge = (spoof: string) =>
-      visitorId(
+    const forge = (spoof: string) => {
+      return visitorId(
         headers({
           "cf-connecting-ip": "203.0.113.7",
           "x-forwarded-for": `${spoof}, 203.0.113.7`,
           "user-agent": "Mozilla/5.0 Chrome/140",
         }),
         "site",
-        NOON
+        NOON,
       );
+    };
 
     expect(forge("9.9.9.1")).toBe(forge("9.9.9.2"));
     expect(forge("9.9.9.1")).toBe(forge("9.9.9.3"));
@@ -187,9 +175,7 @@ describe("visitorId", () => {
 
     const other = await import("../visitor.server");
 
-    expect(other.visitorId(CLIENT, "site", NOON)).not.toBe(
-      visitorId(CLIENT, "site", NOON)
-    );
+    expect(other.visitorId(CLIENT, "site", NOON)).not.toBe(visitorId(CLIENT, "site", NOON));
   });
 });
 

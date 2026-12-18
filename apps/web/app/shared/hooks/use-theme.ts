@@ -20,8 +20,10 @@ export function useTheme() {
 
   useEffect(() => {
     const root = document.documentElement;
-    const sync = () =>
-      setThemeState(root.classList.contains("dark") ? "dark" : "light");
+
+    const sync = () => {
+      return setThemeState(root.classList.contains("dark") ? "dark" : "light");
+    };
 
     sync();
     setMounted(true);
@@ -32,7 +34,9 @@ export function useTheme() {
 
     observer.observe(root, { attributes: true, attributeFilter: ["class"] });
 
-    return () => observer.disconnect();
+    return () => {
+      return observer.disconnect();
+    };
   }, []);
 
   const setTheme = useCallback((next: Theme) => {
@@ -47,10 +51,9 @@ export function useTheme() {
     setThemeState(next);
   }, []);
 
-  const toggleTheme = useCallback(
-    () => setTheme(theme === "dark" ? "light" : "dark"),
-    [theme, setTheme]
-  );
+  const toggleTheme = useCallback(() => {
+    return setTheme(theme === "dark" ? "light" : "dark");
+  }, [theme, setTheme]);
 
   return { theme, setTheme, toggleTheme, mounted };
 }

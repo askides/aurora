@@ -21,27 +21,25 @@ function plot(data: number[]): Point[] {
 
   const max = Math.max(...data);
 
-  return data.map((value, index) => ({
-    x: (index / (data.length - 1)) * WIDTH,
-    // A week with no traffic has no scale to normalise against, and reads
-    // better as a line resting on the floor than as a divide-by-zero.
-    y: max > 0 ? BASE - (value / max) * (BASE - TOP) : BASE,
-  }));
+  return data.map((value, index) => {
+    return {
+      x: (index / (data.length - 1)) * WIDTH,
+      // A week with no traffic has no scale to normalise against, and reads
+      // better as a line resting on the floor than as a divide-by-zero.
+      y: max > 0 ? BASE - (value / max) * (BASE - TOP) : BASE,
+    };
+  });
 }
 
-const at = (point: Point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`;
+const at = (point: Point) => {
+  return `${point.x.toFixed(2)},${point.y.toFixed(2)}`;
+};
 
 /**
  * Shape-at-a-glance trend line. Decorative by design: the figures next to it
  * carry the actual values, so it is hidden from assistive tech.
  */
-export function Sparkline({
-  data,
-  className,
-}: {
-  data: number[];
-  className?: string;
-}) {
+export function Sparkline({ data, className }: { data: number[]; className?: string }) {
   const points = plot(data);
   const line = points.map(at).join(" ");
 
@@ -54,11 +52,7 @@ export function Sparkline({
       aria-hidden="true"
       focusable="false"
     >
-      <path
-        d={`M0,${BASE} L${line} L${WIDTH},${BASE} Z`}
-        fill="currentColor"
-        fillOpacity={0.12}
-      />
+      <path d={`M0,${BASE} L${line} L${WIDTH},${BASE} Z`} fill="currentColor" fillOpacity={0.12} />
       <polyline
         points={line}
         fill="none"

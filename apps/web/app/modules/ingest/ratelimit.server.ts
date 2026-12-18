@@ -81,11 +81,9 @@ export class RateLimiter {
     this.#sweep(now);
 
     const bucket = this.#buckets.get(key);
+
     const tokens = bucket
-      ? Math.min(
-          this.#burst,
-          bucket.tokens + (now - bucket.at) * this.#refillPerMs
-        )
+      ? Math.min(this.#burst, bucket.tokens + (now - bucket.at) * this.#refillPerMs)
       : this.#burst;
 
     if (tokens < 1) {

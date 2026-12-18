@@ -11,10 +11,7 @@ import type { CollectPayload, DurationPayload } from "./types";
  * the ones fired during unload where there is no time for two round trips.
  * `readPayload` parses the body rather than negotiating it for this reason.
  */
-export const send = (
-  url: string,
-  payload: CollectPayload | DurationPayload
-): void => {
+export const send = (url: string, payload: CollectPayload | DurationPayload): void => {
   const body = JSON.stringify(payload);
 
   try {

@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getUserWebsitesOverview, OVERVIEW_DAYS } from "../queries.server";
 
-const { answers, statements } = vi.hoisted(() => ({
-  /** SQL fragment identifying a query ⇒ the rows Postgres would answer with. */
-  answers: new Map<string, unknown[]>(),
-  statements: [] as { text: string; params: unknown[] }[],
-}));
+const { answers, statements } = vi.hoisted(() => {
+  return {
+    /** SQL fragment identifying a query ⇒ the rows Postgres would answer with. */
+    answers: new Map<string, unknown[]>(),
+    statements: [] as { text: string; params: unknown[] }[],
+  };
+});
 
 /**
  * The connection pool is the seam, not the query layer — the same arrangement
@@ -47,8 +49,9 @@ beforeEach(() => {
   answers.clear();
 });
 
-const answer = (fragment: string, rows: unknown[]) =>
-  answers.set(fragment, rows);
+const answer = (fragment: string, rows: unknown[]) => {
+  return answers.set(fragment, rows);
+};
 
 /**
  * A `created_at` bound in a statement's WHERE clause, resolved through the
@@ -56,13 +59,8 @@ const answer = (fragment: string, rows: unknown[]) =>
  * reading it positionally out of the parameter list would depend on where else
  * in the statement a timestamp happens to appear.
  */
-function boundAt(
-  statement: { text: string; params: unknown[] } | undefined,
-  op: string
-) {
-  const at = new RegExp(`"events"\\."created_at" ${op} \\$(\\d+)`).exec(
-    statement?.text ?? ""
-  );
+function boundAt(statement: { text: string; params: unknown[] } | undefined, op: string) {
+  const at = new RegExp(`"events"\\."created_at" ${op} \\$(\\d+)`).exec(statement?.text ?? "");
 
   return at ? Date.parse(String(statement?.params[Number(at[1]) - 1])) : NaN;
 }
@@ -77,18 +75,13 @@ function boundAt(
 describe("websites overview", () => {
   // Positional, because drizzle's query builder asks for rowMode: "array" —
   // id, name, url, is_public, user_id, created_at, updated_at.
-  const site = [
-    "w1",
-    "A",
-    "https://a.dev",
-    false,
-    "u1",
-    new Date(),
-    new Date(),
-  ];
+  const site = ["w1", "A", "https://a.dev", false, "u1", new Date(), new Date()];
 
-  const overviewStatement = () =>
-    statements.find((statement) => statement.text.includes("grouping sets"));
+  const overviewStatement = () => {
+    return statements.find((statement) => {
+      return statement.text.includes("grouping sets");
+    });
+  };
 
   it("bounds the window at both ends, seven whole days apart", async () => {
     answer(`from "websites"`, [site]);
@@ -103,9 +96,7 @@ describe("websites overview", () => {
     // follow the clock instead of the label: 145 hours at 01:00 UTC, 168 only
     // in the last second before midnight.
     expect(boundAt(statement, ">=")).toBeLessThan(boundAt(statement, "<"));
-    expect(boundAt(statement, "<") - boundAt(statement, ">=")).toBe(
-      OVERVIEW_DAYS * 86_400_000
-    );
+    expect(boundAt(statement, "<") - boundAt(statement, ">=")).toBe(OVERVIEW_DAYS * 86_400_000);
   });
 
   it("buckets in whole 24 hour steps back from the window's own end", async () => {
@@ -157,10 +148,12 @@ describe("websites overview", () => {
     expect(overview.views).toBe(4);
     expect(overview.visitors).toBe(3);
     expect(overview.spark).toEqual([1, 0, 0, 0, 0, 0, 3]);
-    expect(overview.spark.reduce((a, b) => a + b, 0)).toBe(overview.views);
-    expect(overview.lastEventAt?.toISOString()).toBe(
-      "2026-08-04T09:00:00.000Z"
-    );
+    expect(
+      overview.spark.reduce((a, b) => {
+        return a + b;
+      }, 0),
+    ).toBe(overview.views);
+    expect(overview.lastEventAt?.toISOString()).toBe("2026-08-04T09:00:00.000Z");
   });
 
   it("gives a site with no traffic a full row of empty buckets", async () => {
@@ -169,7 +162,11 @@ describe("websites overview", () => {
     const [overview] = await getUserWebsitesOverview("u1");
 
     expect(overview.spark).toHaveLength(OVERVIEW_DAYS);
-    expect(overview.spark.every((value) => value === 0)).toBe(true);
+    expect(
+      overview.spark.every((value) => {
+        return value === 0;
+      }),
+    ).toBe(true);
     expect(overview.views).toBe(0);
     expect(overview.lastEventAt).toBeNull();
   });

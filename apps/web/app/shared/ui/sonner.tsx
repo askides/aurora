@@ -6,7 +6,6 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
-
 import { useTheme } from "~/shared/hooks/use-theme";
 
 /**

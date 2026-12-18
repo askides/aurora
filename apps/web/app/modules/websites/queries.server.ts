@@ -1,5 +1,5 @@
-import { events, websites, type Website } from "~/db/schema";
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { events, websites, type Website } from "~/db/schema";
 import { db } from "~/shared/lib/db.server";
 
 export function getUserWebsites(uid: string) {
@@ -60,9 +60,7 @@ export type WebsiteOverview = Website & {
  * also to say that this figure, like the dashboard's, is visitor-*days* and not
  * an audience — a reader who came every morning is seven of them.
  */
-export async function getUserWebsitesOverview(
-  uid: string
-): Promise<WebsiteOverview[]> {
+export async function getUserWebsitesOverview(uid: string): Promise<WebsiteOverview[]> {
   const sites = await getUserWebsites(uid);
 
   if (sites.length === 0) {
@@ -75,11 +73,13 @@ export async function getUserWebsitesOverview(
   const scope = and(
     inArray(
       events.website_id,
-      sites.map((site) => site.id)
+      sites.map((site) => {
+        return site.id;
+      }),
     ),
     eq(events.type, "pageview"),
     gte(events.created_at, since),
-    lt(events.created_at, now)
+    lt(events.created_at, now),
   );
 
   const result = await db.execute<{
@@ -134,7 +134,9 @@ export async function getUserWebsitesOverview(
       views: 0,
       visitors: 0,
       last: null,
-      spark: Array.from({ length: OVERVIEW_DAYS }, () => 0),
+      spark: Array.from({ length: OVERVIEW_DAYS }, () => {
+        return 0;
+      }),
     };
 
     if (row.is_total) {
@@ -157,17 +159,17 @@ export async function getUserWebsitesOverview(
       views: entry?.views ?? 0,
       visitors: entry?.visitors ?? 0,
       lastEventAt: entry?.last ?? null,
-      spark: entry?.spark ?? Array.from({ length: OVERVIEW_DAYS }, () => 0),
+      spark:
+        entry?.spark ??
+        Array.from({ length: OVERVIEW_DAYS }, () => {
+          return 0;
+        }),
     };
   });
 }
 
 export async function getWebsite(wid: string) {
-  const [website] = await db
-    .select()
-    .from(websites)
-    .where(eq(websites.id, wid))
-    .limit(1);
+  const [website] = await db.select().from(websites).where(eq(websites.id, wid)).limit(1);
 
   return website ?? null;
 }
@@ -185,23 +187,16 @@ export async function createWebsite(data: {
 
 export async function updateWebsite(
   wid: string,
-  data: Partial<{ name: string; url: string; is_public: boolean }>
+  data: Partial<{ name: string; url: string; is_public: boolean }>,
 ) {
-  const [website] = await db
-    .update(websites)
-    .set(data)
-    .where(eq(websites.id, wid))
-    .returning();
+  const [website] = await db.update(websites).set(data).where(eq(websites.id, wid)).returning();
 
   return website;
 }
 
 /** Events cascade via the schema's foreign key. */
 export async function deleteWebsite(wid: string) {
-  const [website] = await db
-    .delete(websites)
-    .where(eq(websites.id, wid))
-    .returning();
+  const [website] = await db.delete(websites).where(eq(websites.id, wid)).returning();
 
   return website;
 }

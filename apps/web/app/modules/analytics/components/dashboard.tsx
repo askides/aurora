@@ -1,13 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useNavigation, useSearchParams } from "react-router";
-import { BreakdownPanel } from "./breakdown-panel";
-import { BAR_BASIS_HINT } from "./panel";
-import { GoalsPanel } from "./goals-panel";
 import { DAILY_VISITORS_HINT } from "~/shared/components/metric-hint";
-import { RangePicker } from "./range-picker";
-import { StatCard } from "./stat-card";
-import { TimeseriesChart } from "./timeseries-chart";
-import { TimezonePicker } from "./timezone-picker";
 import {
   durationChange,
   formatCompactNumber,
@@ -18,15 +11,17 @@ import {
   type Trend,
   trend,
 } from "~/shared/lib/format";
+import { cn } from "~/shared/lib/utils";
 import type { RangeSelection } from "../range";
 import { bucketsWithin, canonicalTimeZone, isValidTimeZone } from "../timezone";
-import type {
-  Breakdowns,
-  CustomEventRow,
-  Statistics,
-  TimeseriesPoint,
-} from "../types";
-import { cn } from "~/shared/lib/utils";
+import type { Breakdowns, CustomEventRow, Statistics, TimeseriesPoint } from "../types";
+import { BreakdownPanel } from "./breakdown-panel";
+import { GoalsPanel } from "./goals-panel";
+import { BAR_BASIS_HINT } from "./panel";
+import { RangePicker } from "./range-picker";
+import { StatCard } from "./stat-card";
+import { TimeseriesChart } from "./timeseries-chart";
+import { TimezonePicker } from "./timezone-picker";
 
 /**
  * Exactly what `loadDashboard` returns.
@@ -75,11 +70,9 @@ function bounceRate(stats: Statistics) {
 function changeOf(
   current: number | null,
   previous: number | null,
-  as: (current: number, previous: number) => Trend
+  as: (current: number, previous: number) => Trend,
 ) {
-  return current === null || previous === null
-    ? undefined
-    : as(current, previous);
+  return current === null || previous === null ? undefined : as(current, previous);
 }
 
 const SESSIONS_HINT =
@@ -118,9 +111,7 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
     // as it arrived it would come back to the loader as a 400 on every
     // navigation. Still validated afterwards, so a name neither table knows
     // leaves the dashboard on its UTC default instead of looping through it.
-    const tz = canonicalTimeZone(
-      Intl.DateTimeFormat().resolvedOptions().timeZone
-    );
+    const tz = canonicalTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
     if (!tz || !isValidTimeZone(tz)) {
       return;
@@ -129,9 +120,10 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
     setSearchParams(
       (prev) => {
         prev.set("tz", tz);
+
         return prev;
       },
-      { replace: true, preventScrollReset: true }
+      { replace: true, preventScrollReset: true },
     );
   }, [searchParams, setSearchParams]);
 
@@ -141,9 +133,10 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
     setSearchParams(
       (prev) => {
         prev.set("tz", tz);
+
         return prev;
       },
-      { preventScrollReset: true }
+      { preventScrollReset: true },
     );
   };
 
@@ -164,7 +157,7 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
 
         return prev;
       },
-      { preventScrollReset: true }
+      { preventScrollReset: true },
     );
   };
 
@@ -174,10 +167,9 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
   // `to` is exclusive and the padding the query generates is not, so the last
   // bucket of a whole-day range is one the window stops at rather than one it
   // contains — always empty, and never asked for.
-  const series = useMemo(
-    () => bucketsWithin(data.series, data.to, data.tz),
-    [data.series, data.to, data.tz]
-  );
+  const series = useMemo(() => {
+    return bucketsWithin(data.series, data.to, data.tz);
+  }, [data.series, data.to, data.tz]);
 
   // Every filter is a navigation, and the panels keep the previous window's
   // figures on screen until the loader answers. Dimming them says the numbers
@@ -201,10 +193,7 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
 
       <div
         aria-busy={pending}
-        className={cn(
-          "flex flex-col gap-5 transition-opacity",
-          pending && "opacity-60"
-        )}
+        className={cn("flex flex-col gap-5 transition-opacity", pending && "opacity-60")}
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <StatCard
@@ -242,11 +231,7 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
           <StatCard
             label="Avg. visit"
             value={formatDuration(stats.avgDuration)}
-            trend={changeOf(
-              stats.avgDuration,
-              previousStats.avgDuration,
-              durationChange
-            )}
+            trend={changeOf(stats.avgDuration, previousStats.avgDuration, durationChange)}
             hint={stats.avgDuration === null ? NO_DURATION_HINT : DURATION_HINT}
           />
         </div>

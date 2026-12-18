@@ -12,8 +12,9 @@ import type { Props, Revenue, Utm } from "./types";
  */
 const encoder = typeof TextEncoder === "function" ? new TextEncoder() : null;
 
-export const byteLength = (value: string): number =>
-  encoder ? encoder.encode(value).length : value.length * 3;
+export const byteLength = (value: string): number => {
+  return encoder ? encoder.encode(value).length : value.length * 3;
+};
 
 /**
  * Converged rather than computed: scaling the cut by the byte ratio lands
@@ -137,8 +138,7 @@ export const boundProps = (input: unknown): Props | undefined => {
     const bounded =
       typeof value === "string"
         ? clamp(value, 512)
-        : typeof value === "boolean" ||
-            (typeof value === "number" && Number.isFinite(value))
+        : typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))
           ? value
           : undefined;
 
@@ -170,11 +170,7 @@ export const boundRevenue = (input: unknown): Revenue | undefined => {
 
   const { amount, currency } = input as Partial<Revenue>;
 
-  if (
-    typeof amount !== "number" ||
-    !Number.isFinite(amount) ||
-    Math.abs(amount) > AMOUNT
-  ) {
+  if (typeof amount !== "number" || !Number.isFinite(amount) || Math.abs(amount) > AMOUNT) {
     return undefined;
   }
 

@@ -7,16 +7,20 @@ import type { Breakdowns, Statistics } from "../types";
 // What the panels contain is covered in metrics.test.ts. What is under test
 // here is the window arithmetic, the shape the dashboard destructures, and that
 // the loader asks for all of it at once.
-vi.mock("../metrics.server", () => ({
-  statistics: vi.fn(),
-  timeseries: vi.fn(),
-  breakdowns: vi.fn(),
-  customEvents: vi.fn(),
-}));
+vi.mock("../metrics.server", () => {
+  return {
+    statistics: vi.fn(),
+    timeseries: vi.fn(),
+    breakdowns: vi.fn(),
+    customEvents: vi.fn(),
+  };
+});
 
 const metrics = await import("../metrics.server");
 
-const url = (query: string) => new URL(`http://localhost/analytics${query}`);
+const url = (query: string) => {
+  return new URL(`http://localhost/analytics${query}`);
+};
 
 /** resolveFilters throws a Response; unwrap it so assertions stay unconditional. */
 const rejectionOf = (query: string) => {
@@ -39,9 +43,7 @@ describe("resolveFilters", () => {
   });
 
   it("falls back to the default range for an unknown range key", () => {
-    expect(resolveFilters(url("?range=LAST_CENTURY")).range).toBe(
-      "LAST_24_HOURS"
-    );
+    expect(resolveFilters(url("?range=LAST_CENTURY")).range).toBe("LAST_24_HOURS");
   });
 
   it("uses a day bucket for the multi-day ranges", () => {
@@ -55,9 +57,7 @@ describe("resolveFilters", () => {
 
   it("rejects a timezone that isn't a real zone with a 400", () => {
     // Guards the query that previously interpolated tz straight into SQL.
-    const rejection = rejectionOf(
-      "?tz=UTC%27%3B%20DROP%20TABLE%20events%3B%20--"
-    );
+    const rejection = rejectionOf("?tz=UTC%27%3B%20DROP%20TABLE%20events%3B%20--");
 
     expect(rejection).toBeInstanceOf(Response);
     expect((rejection as Response).status).toBe(400);
@@ -93,27 +93,19 @@ describe("resolveFilters with an explicit window", () => {
   });
 
   it("buckets by hour up to two days and by day beyond that", () => {
-    expect(resolveFilters(url(`?from=${from}&to=${from + day}`)).unit).toBe(
-      "hour"
-    );
-    expect(resolveFilters(url(`?from=${from}&to=${from + 3 * day}`)).unit).toBe(
-      "day"
-    );
+    expect(resolveFilters(url(`?from=${from}&to=${from + day}`)).unit).toBe("hour");
+    expect(resolveFilters(url(`?from=${from}&to=${from + 3 * day}`)).unit).toBe("day");
   });
 
   it("clips an end in the future back to now", () => {
     const ahead = Date.now() + 2 * day;
-    const clipped = resolveFilters(
-      url(`?from=${Date.now() - day}&to=${ahead}`)
-    );
+    const clipped = resolveFilters(url(`?from=${Date.now() - day}&to=${ahead}`));
 
     expect(clipped.to).toBeLessThan(ahead);
   });
 
   it("overrides a range that is also in the URL", () => {
-    const filters = resolveFilters(
-      url(`?range=LAST_30_DAYS&from=${from}&to=${to}`)
-    );
+    const filters = resolveFilters(url(`?range=LAST_30_DAYS&from=${from}&to=${to}`));
 
     expect(filters.range).toBe("CUSTOM");
     expect(filters.from).toBe(from);
@@ -125,10 +117,7 @@ describe("resolveFilters with an explicit window", () => {
     ["a fractional bound", `?from=${from}.5&to=${to}`],
     ["an inverted window", `?from=${to}&to=${from}`],
     ["a window longer than a year", `?from=0&to=${to}`],
-    [
-      "a window entirely in the future",
-      `?from=${Date.now() + day}&to=${Date.now() + 2 * day}`,
-    ],
+    ["a window entirely in the future", `?from=${Date.now() + day}&to=${Date.now() + 2 * day}`],
   ])("rejects %s with a 400", (_, query) => {
     const rejection = rejectionOf(query);
 
@@ -211,8 +200,9 @@ describe("resolveFilters comparison window across a DST transition", () => {
     vi.useRealTimers();
   });
 
-  const windowFor = (tz: string, from: number, to: number) =>
-    resolveFilters(url(`?tz=${encodeURIComponent(tz)}&from=${from}&to=${to}`));
+  const windowFor = (tz: string, from: number, to: number) => {
+    return resolveFilters(url(`?tz=${encodeURIComponent(tz)}&from=${from}&to=${to}`));
+  };
 
   it.each(DAYS)(
     "compares $what against the whole calendar day before it",
@@ -224,34 +214,28 @@ describe("resolveFilters comparison window across a DST transition", () => {
 
       expect(previous.start).toBe(previousStart);
       expect(from - previous.start).toBe(24 * HOUR);
-    }
+    },
   );
 
-  it.each(DAYS)(
-    "no longer counts back $what in milliseconds",
-    ({ tz, from, to, hours }) => {
-      const { previous } = windowFor(tz, from, to);
+  it.each(DAYS)("no longer counts back $what in milliseconds", ({ tz, from, to, hours }) => {
+    const { previous } = windowFor(tz, from, to);
 
-      // What the old arithmetic answered: an hour short of the previous day and
-      // an hour adrift of its midnight, which is the ~4% phantom trend.
-      expect(previous.start).not.toBe(from - (to - from));
-      expect(Math.abs(previous.start - (from - (to - from)))).toBe(HOUR);
-      expect(hours).not.toBe(24);
-    }
-  );
+    // What the old arithmetic answered: an hour short of the previous day and
+    // an hour adrift of its midnight, which is the ~4% phantom trend.
+    expect(previous.start).not.toBe(from - (to - from));
+    expect(Math.abs(previous.start - (from - (to - from)))).toBe(HOUR);
+    expect(hours).not.toBe(24);
+  });
 
-  it.each(DAYS)(
-    "leaves no gap or overlap at $what's start",
-    ({ tz, from, to }) => {
-      const filters = windowFor(tz, from, to);
+  it.each(DAYS)("leaves no gap or overlap at $what's start", ({ tz, from, to }) => {
+    const filters = windowFor(tz, from, to);
 
-      // Half-open on both sides, so the shared instant belongs to the current
-      // window alone and no event is counted twice or dropped.
-      expect(filters.previous.end).toBe(filters.from);
-      expect(filters.previous.end).toBe(from);
-      expect(filters.to).toBe(to);
-    }
-  );
+    // Half-open on both sides, so the shared instant belongs to the current
+    // window alone and no event is counted twice or dropped.
+    expect(filters.previous.end).toBe(filters.from);
+    expect(filters.previous.end).toBe(from);
+    expect(filters.to).toBe(to);
+  });
 
   it("shifts a multi-day window by whole days, not by its own length", () => {
     // 2026-03-02 through 2026-03-08 in New York: seven calendar days, 167 hours
@@ -305,8 +289,9 @@ describe("resolveFilters comparison window across a DST transition", () => {
 describe("resolveFilters comparison window on a window that is not day-aligned", () => {
   const HOUR = 3_600_000;
 
-  const windowFor = (tz: string, from: number, to: number) =>
-    resolveFilters(url(`?tz=${encodeURIComponent(tz)}&from=${from}&to=${to}`));
+  const windowFor = (tz: string, from: number, to: number) => {
+    return resolveFilters(url(`?tz=${encodeURIComponent(tz)}&from=${from}&to=${to}`));
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -368,7 +353,7 @@ describe("resolveFilters comparison window on a window that is not day-aligned",
         expect(previous.end).toBe(from);
         expect(previous.end - previous.start).toBe(midnight - from);
       }
-    }
+    },
   );
 });
 
@@ -424,9 +409,7 @@ describe("resolveFilters preset windows", () => {
     vi.useFakeTimers();
     vi.setSystemTime(Date.UTC(2026, 2, 10, 4)); // 2026-03-10 00:00 EDT
 
-    const { from, to, previous } = resolveFilters(
-      url("?range=LAST_24_HOURS&tz=America/New_York")
-    );
+    const { from, to, previous } = resolveFilters(url("?range=LAST_24_HOURS&tz=America/New_York"));
 
     expect(to - from).toBe(24 * HOUR);
     expect(previous.end - previous.start).toBe(24 * HOUR);
@@ -440,9 +423,7 @@ describe("resolveFilters preset windows", () => {
     vi.setSystemTime(Date.UTC(2026, 10, 2, 12));
 
     for (const key of Object.keys(RANGES)) {
-      const { from, to, previous } = resolveFilters(
-        url(`?range=${key}&tz=America/New_York`)
-      );
+      const { from, to, previous } = resolveFilters(url(`?range=${key}&tz=America/New_York`));
 
       expect(previous.end).toBe(from);
       expect(previous.end - previous.start).toBe(to - from);
@@ -483,7 +464,7 @@ describe("loadDashboard", () => {
         "series",
         "breakdowns",
         "events",
-      ])
+      ]),
     );
     expect(data.breakdowns).toBe(panels);
     expect(data.unit).toBe("day");
@@ -496,7 +477,7 @@ describe("loadDashboard", () => {
       expect.arrayContaining([
         ["wid", { start: from, end: to }],
         ["wid", { start: from - (to - from), end: from }],
-      ])
+      ]),
     );
   });
 
@@ -514,10 +495,7 @@ describe("loadDashboard", () => {
   });
 
   it("hands the series the bucket and the zone, which only the loader knows", async () => {
-    const { from, to } = await loadDashboard(
-      "wid",
-      url("?range=LAST_7_DAYS&tz=Asia/Kolkata")
-    );
+    const { from, to } = await loadDashboard("wid", url("?range=LAST_7_DAYS&tz=Asia/Kolkata"));
 
     // The zone reaches Postgres as the operand of `AT TIME ZONE` and the unit
     // as date_trunc's, so dropping either here silently rebuckets the chart.
@@ -533,9 +511,8 @@ describe("loadDashboard", () => {
     let inFlight = 0;
     let peak = 0;
 
-    const tracked =
-      <T>(value: T) =>
-      async () => {
+    const tracked = <T>(value: T) => {
+      return async () => {
         inFlight += 1;
         peak = Math.max(peak, inFlight);
 
@@ -545,6 +522,7 @@ describe("loadDashboard", () => {
 
         return value;
       };
+    };
 
     vi.mocked(metrics.statistics).mockImplementation(tracked(stats));
     vi.mocked(metrics.timeseries).mockImplementation(tracked([]));
@@ -561,12 +539,9 @@ describe("loadDashboard", () => {
 });
 
 describe("isZoneName", () => {
-  it.each(["UTC", "Europe/Rome", "America/New_York", "Etc/GMT+5"])(
-    "accepts %s",
-    (tz) => {
-      expect(isZoneName(tz)).toBe(true);
-    }
-  );
+  it.each(["UTC", "Europe/Rome", "America/New_York", "Etc/GMT+5"])("accepts %s", (tz) => {
+    expect(isZoneName(tz)).toBe(true);
+  });
 
   it.each([
     "Not/AZone",

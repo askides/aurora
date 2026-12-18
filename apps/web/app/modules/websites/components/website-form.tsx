@@ -1,7 +1,8 @@
+import { CopyIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import { Form, useNavigation } from "react-router";
-import { CopyIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/shared/ui/card";
@@ -13,16 +14,15 @@ import {
   FieldLabel,
   FieldTitle,
 } from "~/shared/ui/field";
+import { Input } from "~/shared/ui/input";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "~/shared/ui/input-group";
-import { Input } from "~/shared/ui/input";
 import { Spinner } from "~/shared/ui/spinner";
 import { Switch } from "~/shared/ui/switch";
-import { z } from "zod";
 
 /**
  * Lives with the form it validates — the create and edit routes both submit
@@ -45,8 +45,12 @@ const NO_VALUES: WebsiteFormValues = {};
 
 function copyToClipboard(text: string, message: string) {
   navigator.clipboard.writeText(text).then(
-    () => toast.success(message),
-    () => toast.error("Clipboard is blocked. Select the text and copy it.")
+    () => {
+      return toast.success(message);
+    },
+    () => {
+      return toast.error("Clipboard is blocked. Select the text and copy it.");
+    },
   );
 }
 
@@ -86,12 +90,7 @@ export function WebsiteForm({
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="name">Website name</FieldLabel>
-              <Input
-                id="name"
-                name="name"
-                defaultValue={values.name ?? ""}
-                required
-              />
+              <Input id="name" name="name" defaultValue={values.name ?? ""} required />
             </Field>
 
             <Field>
@@ -109,8 +108,8 @@ export function WebsiteForm({
               <FieldContent>
                 <FieldLabel htmlFor="is_public">Share statistics</FieldLabel>
                 <FieldDescription>
-                  Publishes a read-only copy of this dashboard at a public link.
-                  Turn it off at any time.
+                  Publishes a read-only copy of this dashboard at a public link. Turn it off at any
+                  time.
                 </FieldDescription>
               </FieldContent>
               <Switch
@@ -144,16 +143,15 @@ export function WebsiteForm({
                     size="icon-sm"
                     aria-label="Copy snippet"
                     className="absolute top-1 right-1"
-                    onClick={() =>
-                      copyToClipboard(snippet ?? "", "Snippet copied")
-                    }
+                    onClick={() => {
+                      return copyToClipboard(snippet ?? "", "Snippet copied");
+                    }}
                   >
                     <CopyIcon />
                   </Button>
                 </div>
                 <FieldDescription>
-                  Paste this in the &lt;head&gt; of every page you want to
-                  track.
+                  Paste this in the &lt;head&gt; of every page you want to track.
                 </FieldDescription>
               </Field>
 
@@ -171,9 +169,9 @@ export function WebsiteForm({
                       <InputGroupButton
                         size="icon-xs"
                         aria-label="Copy link"
-                        onClick={() =>
-                          copyToClipboard(shareLink, "Link copied")
-                        }
+                        onClick={() => {
+                          return copyToClipboard(shareLink, "Link copied");
+                        }}
                       >
                         <CopyIcon />
                       </InputGroupButton>

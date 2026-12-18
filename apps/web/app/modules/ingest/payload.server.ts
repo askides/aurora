@@ -34,11 +34,11 @@ import { z } from "zod";
 /** One day, matching the events_duration_range check. */
 const MAX_DURATION = 86_400_000;
 
-const LONE_SURROGATE =
-  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
-export const storable = (value: string) =>
-  value.replaceAll("\u0000", "").replace(LONE_SURROGATE, "\uFFFD");
+export const storable = (value: string) => {
+  return value.replaceAll("\u0000", "").replace(LONE_SURROGATE, "\uFFFD");
+};
 
 /**
  * Zod's `.max()` counts UTF-16 code units, so a 1024-character multibyte string
@@ -48,13 +48,19 @@ export const storable = (value: string) =>
  * the characters it cannot hold at all: every client string in this file goes
  * through here, which is the only way both rules apply to all of them.
  */
-export const bounded = (max: number) =>
-  z
+export const bounded = (max: number) => {
+  return z
     .string()
     .transform(storable)
-    .refine((value) => Buffer.byteLength(value, "utf8") <= max, {
-      message: "Value is too long",
-    });
+    .refine(
+      (value) => {
+        return Buffer.byteLength(value, "utf8") <= max;
+      },
+      {
+        message: "Value is too long",
+      },
+    );
+};
 
 /**
  * Every bound above added up, with room to spare: 24 props of 64 + 512 bytes is
@@ -74,9 +80,7 @@ export const bounded = (max: number) =>
 const MAX_BODY_BYTES = 32 * 1024;
 
 /** `null` for a body that was too large, unreadable, or not JSON — one 422. */
-export async function readPayload(
-  request: Request
-): Promise<{ payload: unknown } | null> {
+export async function readPayload(request: Request): Promise<{ payload: unknown } | null> {
   const declared = request.headers.get("content-length");
 
   if (declared !== null && Number(declared) > MAX_BODY_BYTES) {
@@ -155,14 +159,10 @@ const path = bounded(1024)
   .transform((value) => {
     const cut = value.indexOf("#");
     const fragment = cut === -1 ? "" : value.slice(cut);
-    const [pathname = ""] = (cut === -1 ? value : value.slice(0, cut)).split(
-      "?"
-    );
+    const [pathname = ""] = (cut === -1 ? value : value.slice(0, cut)).split("?");
     // Sliced past the `#` before splitting, or the leading one is the first
     // separator and takes the whole route with it.
-    const [route = ""] = fragment.startsWith("#/")
-      ? fragment.slice(1).split(/[?&#]/)
-      : [];
+    const [route = ""] = fragment.startsWith("#/") ? fragment.slice(1).split(/[?&#]/) : [];
     const rooted = pathname.startsWith("/") ? pathname : `/${pathname}`;
 
     return route ? `${rooted}#${route}` : rooted;
@@ -171,7 +171,9 @@ const path = bounded(1024)
 /** Blank is how the tracker spells "this parameter was not in the URL". */
 const param = bounded(255)
   .nullish()
-  .transform((value) => value?.trim() || null);
+  .transform((value) => {
+    return value?.trim() || null;
+  });
 
 /**
  * Custom event properties, bounded on every axis. The column is jsonb and the
@@ -180,13 +182,15 @@ const param = bounded(255)
  * meaning in a breakdown anyway.
  */
 const props = z
-  .record(
-    bounded(64),
-    z.union([bounded(512), z.number().finite(), z.boolean()])
-  )
-  .refine((value) => Object.keys(value).length <= 24, {
-    message: "Too many properties",
-  });
+  .record(bounded(64), z.union([bounded(512), z.number().finite(), z.boolean()]))
+  .refine(
+    (value) => {
+      return Object.keys(value).length <= 24;
+    },
+    {
+      message: "Too many properties",
+    },
+  );
 
 /**
  * `numeric(14, 2)` overflows above this, and an overflow arrives as a 22003
@@ -201,7 +205,9 @@ const revenue = z.object({
   currency: z
     .string()
     .regex(/^[a-z]{3}$/i, "Invalid currency")
-    .transform((value) => value.toUpperCase()),
+    .transform((value) => {
+      return value.toUpperCase();
+    }),
 });
 
 /**
@@ -281,10 +287,15 @@ export const collectSchema = z
     props: props.optional(),
     revenue: revenue.optional(),
   })
-  .refine((payload) => payload.type !== "event" || Boolean(payload.name), {
-    message: "A custom event needs a name",
-    path: ["name"],
-  });
+  .refine(
+    (payload) => {
+      return payload.type !== "event" || Boolean(payload.name);
+    },
+    {
+      message: "A custom event needs a name",
+      path: ["name"],
+    },
+  );
 
 /**
  * The unload beacon that reports how long a view lasted.

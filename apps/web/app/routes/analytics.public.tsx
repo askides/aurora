@@ -1,5 +1,7 @@
 import { ArrowUpRightIcon } from "lucide-react";
 import { AnalyticsDashboard } from "~/modules/analytics/components/dashboard";
+import { loadDashboard } from "~/modules/analytics/loader.server";
+import { requireWebsiteAccess } from "~/modules/auth/website-access.server";
 import {
   Page,
   PageDescription,
@@ -8,11 +10,11 @@ import {
   PageTitle,
 } from "~/shared/components/page-header";
 import { PublicShell } from "~/shell/public-shell";
-import { loadDashboard } from "~/modules/analytics/loader.server";
-import { requireWebsiteAccess } from "~/modules/auth/website-access.server";
 import type { Route } from "./+types/analytics.public";
 
-export const meta = () => [{ title: "Dashboard — Aurora" }];
+export const meta = () => {
+  return [{ title: "Dashboard — Aurora" }];
+};
 
 /**
  * Public read-only dashboard. requireWebsiteAccess allows anonymous access only

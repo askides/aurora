@@ -1,6 +1,6 @@
-import type { DeviceType, ScreenClass } from "~/db/schema";
 import { isbot } from "isbot";
 import { UAParser } from "ua-parser-js";
+import type { DeviceType, ScreenClass } from "~/db/schema";
 
 /** The five columns a request's client can be described by. */
 export type UserAgent = {
@@ -57,11 +57,12 @@ const BRAND = /"([^"]*)";\s*v="([^"]*)"/g;
  * match the list literally. Dropping the punctuation is what collapses every
  * spelling of it back to one value.
  */
-const isGrease = (brand: string) =>
-  brand
+const isGrease = (brand: string) => {
+  return brand
     .replace(/[^a-z]/gi, "")
     .toLowerCase()
     .includes("notabrand");
+};
 
 /**
  * The two brands `Sec-CH-UA` spells differently from every UA string.
@@ -91,13 +92,23 @@ const BRAND_NAMES = new Map([
  */
 function pickBrand(header: string | null) {
   const brands = [...(header ?? "").matchAll(BRAND)]
-    .map(([, name, version]) => ({
-      name: BRAND_NAMES.get(name.trim().toLowerCase()) ?? name.trim(),
-      version,
-    }))
-    .filter((brand) => brand.name && !isGrease(brand.name));
+    .map(([, name, version]) => {
+      return {
+        name: BRAND_NAMES.get(name.trim().toLowerCase()) ?? name.trim(),
+        version,
+      };
+    })
+    .filter((brand) => {
+      return brand.name && !isGrease(brand.name);
+    });
 
-  return brands.find((brand) => brand.name !== "Chromium") ?? brands[0] ?? null;
+  return (
+    brands.find((brand) => {
+      return brand.name !== "Chromium";
+    }) ??
+    brands[0] ??
+    null
+  );
 }
 
 /**
@@ -128,8 +139,9 @@ function platformVersion(platform: string, version: string): string | null {
   return reported >= 13 ? "11" : "10";
 }
 
-const unquote = (value: string | null) =>
-  (value ?? "").trim().replace(/^"|"$/g, "").trim();
+const unquote = (value: string | null) => {
+  return (value ?? "").trim().replace(/^"|"$/g, "").trim();
+};
 
 /**
  * `?0` is not enough to say desktop: Chrome sends it on Android tablets, which
@@ -137,11 +149,7 @@ const unquote = (value: string | null) =>
  * the form factors that have one, so it settles the same question for the
  * tablets that do not run Android.
  */
-function hintedDevice(
-  mobile: string,
-  platform: string,
-  model: string
-): DeviceType | null {
+function hintedDevice(mobile: string, platform: string, model: string): DeviceType | null {
   if (mobile === "?1") {
     return "mobile";
   }
@@ -172,14 +180,14 @@ export function parseClientHints(headers: Headers): Partial<UserAgent> {
     hints.os = platform;
     hints.os_version = platformVersion(
       platform,
-      unquote(headers.get("sec-ch-ua-platform-version"))
+      unquote(headers.get("sec-ch-ua-platform-version")),
     );
   }
 
   const device = hintedDevice(
     (headers.get("sec-ch-ua-mobile") ?? "").trim(),
     platform,
-    unquote(headers.get("sec-ch-ua-model"))
+    unquote(headers.get("sec-ch-ua-model")),
   );
 
   if (device) {
@@ -239,8 +247,9 @@ export function parseUserAgentString(ua: string | null | undefined): UserAgent {
  */
 const NAME_BYTES = 64;
 
-const fits = (value: string | null) =>
-  value !== null && Buffer.byteLength(value, "utf8") <= NAME_BYTES;
+const fits = (value: string | null) => {
+  return value !== null && Buffer.byteLength(value, "utf8") <= NAME_BYTES;
+};
 
 /**
  * A name with its version, or neither. Dropping the name has to drop the
@@ -290,16 +299,13 @@ function named(name: string | null, version: string | null) {
  * disagree about the platform the way they disagree about a Chromium fork, so
  * when they name the same OS the string's version is the same OS's version.
  */
-export function parseUserAgent(
-  headers: Headers,
-  reported?: string | null
-): UserAgent {
+export function parseUserAgent(headers: Headers, reported?: string | null): UserAgent {
   const hints = parseClientHints(headers);
   const ua = parseUserAgentString(headers.get("user-agent"));
 
   const browser = named(
     hints.browser ?? ua.browser,
-    hints.browser ? (hints.browser_version ?? null) : ua.browser_version
+    hints.browser ? (hints.browser_version ?? null) : ua.browser_version,
   );
 
   const platform = hints.os ?? ua.os;
@@ -315,6 +321,7 @@ export function parseUserAgent(
   // into a table Microsoft publishes rather than a release number, and taking
   // the major of it files those readers under "Windows 15".
   const reduced = platform ? platformVersion(platform, reported ?? "") : null;
+
   const fallback = hints.os
     ? (hints.os_version ?? (hints.os === ua.os ? ua.os_version : null))
     : ua.os_version;
@@ -336,9 +343,7 @@ export function parseUserAgent(
  * user agent only ever claims a form factor and cannot tell a 13" laptop from a
  * 32" monitor.
  */
-export function screenClass(
-  width: number | null | undefined
-): ScreenClass | null {
+export function screenClass(width: number | null | undefined): ScreenClass | null {
   if (typeof width !== "number" || !Number.isFinite(width) || width <= 0) {
     return null;
   }

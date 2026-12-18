@@ -1,6 +1,6 @@
 import { Logo } from "~/shared/components/logo";
-import { ThemeToggle } from "~/shell/theme-toggle";
 import { Badge } from "~/shared/ui/badge";
+import { ThemeToggle } from "~/shell/theme-toggle";
 
 /**
  * The frame an anonymous viewer of a shared dashboard gets.
