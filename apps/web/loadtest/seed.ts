@@ -1,6 +1,6 @@
 /**
  * Fills a database with a year of realistic traffic, for load and performance
- * testing. Not the dev seed (app/db/seed.ts): that one builds a few thousand
+ * testing. Not the dev seed (app/platform/db/seed.ts): that one builds a few thousand
  * rows in Node so they can be read on screen; this one has to reach tens of
  * millions, so every row is generated inside Postgres with one
  * `INSERT ... SELECT` per site per day and Node only drives the loop.
@@ -25,7 +25,7 @@
 import { parseArgs } from "node:util";
 import { hashSync } from "bcryptjs";
 import { Pool, type PoolClient } from "pg";
-import { createId } from "~/db/id";
+import { createId } from "~/platform/db/id";
 
 const { values: args } = parseArgs({
   options: {

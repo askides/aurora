@@ -266,9 +266,29 @@ packages/
   tracker   Browser tracking script, bundled to apps/web/public/tracker.js
 ```
 
-`apps/web/app` is organised as feature modules (`analytics`, `auth`, `ingest`,
-`websites`) over a `shared` layer. The dependency direction is one-way and
-enforced by oxlint: `shared` may not import from `modules` or `shell`.
+`apps/web/app` is organised by feature:
+
+```
+routes/       Thin route files: read the request, call a feature, render
+  app/        Signed-in pages
+  public/     Shared dashboard, CSV export, invites
+  auth/       Sign in, sign up, sign out
+  api/        /api/v1 and /api/mcp
+  ingest/     /collect and /collect/duration
+features/     analytics, api-keys, auth, funnels, imports, ingest, mcp, sites
+  <name>/
+    server/   Queries and actions. Server only, every file ends in .server.ts
+    ui/       React components
+    shared/   Code both sides use. No Node modules, no server imports
+platform/     Server plumbing under every feature: database, rate limit, client address
+ui/           Design system: primitives, components, hooks, formatting
+shell/        App chrome
+```
+
+oxlint enforces the boundaries. `ui/` and `shared/` folders cannot import server
+code, `platform/` and `ui/` cannot import a feature, and a feature imports only
+the features before it in this order: auth, sites, ingest, funnels, imports,
+analytics, api-keys, mcp.
 
 ### Built with
 

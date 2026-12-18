@@ -59,7 +59,7 @@ await admin.end();
 const client = new Client({ connectionString: scratchUrl.toString() });
 
 await client.connect();
-await migrate(drizzle(client), { migrationsFolder: resolve(WEB, "app/db/migrations") });
+await migrate(drizzle(client), { migrationsFolder: resolve(WEB, "app/platform/db/migrations") });
 await client.end();
 
 const server = spawn(process.execPath, [SERVE_BIN, SERVER_BUILD], {

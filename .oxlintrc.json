@@ -56,19 +56,613 @@
   },
   "overrides": [
     {
-      // The direction the layout depends on: features may reach into shared,
-      // shared may never reach back. Enforced rather than documented, because a
-      // single import the other way is all it takes for "shared" to go back to
-      // meaning "whatever nobody moved".
-      "files": ["apps/web/app/shared/**"],
+      // The layout, enforced rather than documented. One import the wrong way is
+      // all it takes for a folder to go back to meaning "whatever nobody moved".
+      //
+      // platform/ and ui/ sit under the features and never reach back up.
+      "files": ["apps/web/app/platform/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
               {
-                "group": ["~/modules/*", "~/modules/**", "~/shell/*"],
-                "message": "shared/ must not depend on a feature module. Move the shared part down, or the importing file up into the module."
+                "group": ["~/features/**", "~/shell/**", "~/routes/**", "~/ui/**"],
+                "message": "platform/ is plumbing under every feature and must not depend on one."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["~/features/**", "~/shell/**", "~/routes/**"],
+                "message": "ui/ is the design system and must not depend on a feature."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The shell composes feature ui, in the browser.
+      "files": ["apps/web/app/shell/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // A feature imports only the features before it in this order: auth, sites,
+      // ingest, funnels, imports, analytics, api-keys, mcp. Inside a feature, ui/
+      // and shared/ never import server code; shared/ also runs in the browser.
+      // A later override replaces an earlier one for the same file, so each
+      // feature's ui/ and shared/ entries repeat its direction rule.
+      "files": ["apps/web/app/features/auth/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "~/features/sites/**",
+                  "~/features/ingest/**",
+                  "~/features/funnels/**",
+                  "~/features/imports/**",
+                  "~/features/analytics/**",
+                  "~/features/api-keys/**",
+                  "~/features/mcp/**"
+                ],
+                "message": "features/auth sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/auth/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "~/features/sites/**",
+                  "~/features/ingest/**",
+                  "~/features/funnels/**",
+                  "~/features/imports/**",
+                  "~/features/analytics/**",
+                  "~/features/api-keys/**",
+                  "~/features/mcp/**"
+                ],
+                "message": "features/auth sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/auth/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "~/features/sites/**",
+                  "~/features/ingest/**",
+                  "~/features/funnels/**",
+                  "~/features/imports/**",
+                  "~/features/analytics/**",
+                  "~/features/api-keys/**",
+                  "~/features/mcp/**"
+                ],
+                "message": "features/auth sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              },
+              {
+                "group": ["node:*"],
+                "message": "shared/ runs in the browser too, so it cannot use Node modules."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/sites/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "~/features/ingest/**",
+                  "~/features/funnels/**",
+                  "~/features/imports/**",
+                  "~/features/analytics/**",
+                  "~/features/api-keys/**",
+                  "~/features/mcp/**"
+                ],
+                "message": "features/sites sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/sites/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "~/features/ingest/**",
+                  "~/features/funnels/**",
+                  "~/features/imports/**",
+                  "~/features/analytics/**",
+                  "~/features/api-keys/**",
+                  "~/features/mcp/**"
+                ],
+                "message": "features/sites sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/sites/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "~/features/ingest/**",
+                  "~/features/funnels/**",
+                  "~/features/imports/**",
+                  "~/features/analytics/**",
+                  "~/features/api-keys/**",
+                  "~/features/mcp/**"
+                ],
+                "message": "features/sites sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              },
+              {
+                "group": ["node:*"],
+                "message": "shared/ runs in the browser too, so it cannot use Node modules."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/ingest/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "~/features/funnels/**",
+                  "~/features/imports/**",
+                  "~/features/analytics/**",
+                  "~/features/api-keys/**",
+                  "~/features/mcp/**"
+                ],
+                "message": "features/ingest sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/ingest/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "~/features/funnels/**",
+                  "~/features/imports/**",
+                  "~/features/analytics/**",
+                  "~/features/api-keys/**",
+                  "~/features/mcp/**"
+                ],
+                "message": "features/ingest sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/ingest/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "~/features/funnels/**",
+                  "~/features/imports/**",
+                  "~/features/analytics/**",
+                  "~/features/api-keys/**",
+                  "~/features/mcp/**"
+                ],
+                "message": "features/ingest sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              },
+              {
+                "group": ["node:*"],
+                "message": "shared/ runs in the browser too, so it cannot use Node modules."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/funnels/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "~/features/imports/**",
+                  "~/features/analytics/**",
+                  "~/features/api-keys/**",
+                  "~/features/mcp/**"
+                ],
+                "message": "features/funnels sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/funnels/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "~/features/imports/**",
+                  "~/features/analytics/**",
+                  "~/features/api-keys/**",
+                  "~/features/mcp/**"
+                ],
+                "message": "features/funnels sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/funnels/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "~/features/imports/**",
+                  "~/features/analytics/**",
+                  "~/features/api-keys/**",
+                  "~/features/mcp/**"
+                ],
+                "message": "features/funnels sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              },
+              {
+                "group": ["node:*"],
+                "message": "shared/ runs in the browser too, so it cannot use Node modules."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/imports/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["~/features/analytics/**", "~/features/api-keys/**", "~/features/mcp/**"],
+                "message": "features/imports sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/imports/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["~/features/analytics/**", "~/features/api-keys/**", "~/features/mcp/**"],
+                "message": "features/imports sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/imports/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["~/features/analytics/**", "~/features/api-keys/**", "~/features/mcp/**"],
+                "message": "features/imports sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              },
+              {
+                "group": ["node:*"],
+                "message": "shared/ runs in the browser too, so it cannot use Node modules."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/analytics/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["~/features/api-keys/**", "~/features/mcp/**"],
+                "message": "features/analytics sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/analytics/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["~/features/api-keys/**", "~/features/mcp/**"],
+                "message": "features/analytics sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/analytics/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["~/features/api-keys/**", "~/features/mcp/**"],
+                "message": "features/analytics sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              },
+              {
+                "group": ["node:*"],
+                "message": "shared/ runs in the browser too, so it cannot use Node modules."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/api-keys/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["~/features/mcp/**"],
+                "message": "features/api-keys sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/api-keys/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["~/features/mcp/**"],
+                "message": "features/api-keys sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/api-keys/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["~/features/mcp/**"],
+                "message": "features/api-keys sits below these features and must not import them. The order is auth, sites, ingest, funnels, imports, analytics, api-keys, mcp."
+              },
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              },
+              {
+                "group": ["node:*"],
+                "message": "shared/ runs in the browser too, so it cannot use Node modules."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/mcp/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/app/features/mcp/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/*.server", "~/platform/**", "~/features/*/server/**"],
+                "message": "Browser code must not import server code. Import it from a route, or move the shared part into the feature's shared/ folder.",
+                "allowTypeImports": true
+              },
+              {
+                "group": ["node:*"],
+                "message": "shared/ runs in the browser too, so it cannot use Node modules."
               }
             ]
           }
@@ -77,7 +671,7 @@
     },
     {
       // Vendored shadcn/ui components — regenerated by the CLI, not hand-edited.
-      "files": ["apps/web/app/shared/ui/**"],
+      "files": ["apps/web/app/ui/primitives/**"],
       "rules": {
         "react/no-array-index-key": "off",
         "no-shadow": "off",

@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { AppSidebar, type SidebarUser, type SidebarWebsite } from "~/shell/app-sidebar";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -7,9 +8,8 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "~/shared/ui/breadcrumb";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "~/shared/ui/sidebar";
-import { AppSidebar, type SidebarUser, type SidebarWebsite } from "~/shell/app-sidebar";
+} from "~/ui/primitives/breadcrumb";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "~/ui/primitives/sidebar";
 
 const SIDEBAR_STORAGE_KEY = "aurora-sidebar";
 

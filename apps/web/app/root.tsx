@@ -7,10 +7,10 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
-import { Logo } from "~/shared/components/logo";
-import { Button } from "~/shared/ui/button";
-import { Toaster } from "~/shared/ui/sonner";
-import { TooltipProvider } from "~/shared/ui/tooltip";
+import { Logo } from "~/ui/components/logo";
+import { Button } from "~/ui/primitives/button";
+import { Toaster } from "~/ui/primitives/sonner";
+import { TooltipProvider } from "~/ui/primitives/tooltip";
 import type { Route } from "./+types/root";
 import "./app.css";
 

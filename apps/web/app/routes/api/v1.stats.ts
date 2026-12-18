@@ -1,5 +1,9 @@
-import { loadDashboard } from "~/modules/analytics/loader.server";
-import { apiError, requireApiUser, requireApiWebsite } from "~/modules/api/auth.server";
+import { loadDashboard } from "~/features/analytics/server/loader.server";
+import {
+  apiError,
+  requireApiUser,
+  requireApiWebsite,
+} from "~/features/api-keys/server/auth.server";
 import type { Route } from "./+types/v1.stats";
 
 /**

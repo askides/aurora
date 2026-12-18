@@ -7,8 +7,8 @@ if (existsSync(".env")) {
 }
 
 export default defineConfig({
-  schema: "./app/db/schema.ts",
-  out: "./app/db/migrations",
+  schema: "./app/platform/db/schema.ts",
+  out: "./app/platform/db/migrations",
   dialect: "postgresql",
   casing: "snake_case",
   dbCredentials: {

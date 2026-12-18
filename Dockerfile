@@ -14,7 +14,7 @@ WORKDIR /app
 # The zone database this image is built against, asserted rather than assumed.
 #
 # The dashboard resolves a window's boundaries in JS and groups the buckets
-# inside it in SQL (app/modules/analytics/timezone.ts,
+# inside it in SQL (app/features/analytics/shared/timezone.ts,
 # getWebsiteViewsTimeSeries), so the two tzdata releases have to agree about a
 # zone or the two halves of one chart disagree by that zone's offset — with
 # nothing on screen to say so, months after whichever image moved. Held to the value docker-compose.yml pins the
