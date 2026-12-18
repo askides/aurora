@@ -522,7 +522,7 @@ e2e("a beacon's whole journey", () => {
       rows.map((row) => {
         return row.table_name;
       }),
-    ).toEqual(["annotations", "events", "funnels", "segments", "users", "websites"]);
+    ).toEqual(["annotations", "api_keys", "events", "funnels", "segments", "users", "websites"]);
   });
 
   it("records a search arrival as one bounced session", async () => {

@@ -405,6 +405,36 @@ export const annotations = pgTable(
   },
 );
 
+/**
+ * A key for the stats API. Only a SHA-256 of the secret is stored: the key is
+ * shown once when it is made and cannot be read back, and a database leak
+ * gives nobody a working key. `prefix` is the first characters of the key,
+ * kept so the owner can tell their keys apart.
+ */
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: id(),
+    user_id: text("user_id")
+      .notNull()
+      .references(
+        () => {
+          return users.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    name: text("name").notNull(),
+    prefix: text("prefix").notNull(),
+    key_hash: text("key_hash").notNull().unique(),
+    last_used_at: timestamp("last_used_at", { withTimezone: true, precision: 3 }),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [index("api_keys_user_id_idx").on(t.user_id)];
+  },
+);
+
 export const usersRelations = relations(users, ({ many }) => {
   return {
     websites: many(websites),
