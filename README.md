@@ -187,16 +187,28 @@ for a lost phone.
 Create a key under Account, then send it as a bearer token:
 
 ```sh
-curl -H "Authorization: Bearer aur_..." https://aurora.example.com/api/v1/sites
+curl -H "Authorization: Bearer aur_..." https://aurora.example.com/api/v2/sites
 curl -H "Authorization: Bearer aur_..." \
-  "https://aurora.example.com/api/v1/sites/<site id>/stats?range=30d&tz=Europe/Rome&country=IT"
+  "https://aurora.example.com/api/v2/sites/<site id>/stats?range=30d&tz=Europe/Rome&country=IT"
 ```
 
-`/api/v1/sites` lists your sites and the ones shared with you.
-`/api/v1/sites/:id/stats` returns everything the dashboard shows as JSON and
-takes the dashboard's own query parameters, so the query string of any
-dashboard URL works as is. A key reads every site its owner can open, is shown
-once when it is created, and is stored only as a hash.
+| Endpoint                                  | Returns                                                      |
+| ----------------------------------------- | ------------------------------------------------------------ |
+| `/api/v2/sites`                           | Your sites and the ones shared with you.                     |
+| `/api/v2/sites/:id/stats`                 | Pageviews, visitors, sessions, bounce rate, time and scroll. |
+| `/api/v2/sites/:id/timeseries`            | The chart, one point per hour or day. Takes `metric`.        |
+| `/api/v2/sites/:id/breakdowns/:dimension` | One panel, such as `pages`, `referrers` or `countries`.      |
+| `/api/v2/sites/:id/goals`                 | Custom events with their revenue and properties.             |
+| `/api/v2/sites/:id/funnels`               | Each funnel's steps and how many visits reached them.        |
+
+Every site endpoint takes the dashboard's own query parameters, so the query
+string of any dashboard URL works as is, and each computes only its own part.
+The dimensions are `pages`, `entry-pages`, `exit-pages`, `referrers`,
+`channels`, `browsers`, `os`, `devices`, `countries`, `locales` and
+`utm-sources`, `utm-mediums`, `utm-campaigns`, `utm-terms`, `utm-contents`.
+Times are ISO 8601, durations are milliseconds, and rates are between 0 and 1.
+A key reads every site its owner can open, is shown once when it is created,
+and is stored only as a hash.
 Errors are JSON too: `{"error": "..."}` with a 400, 401 or 404.
 
 ## MCP server
@@ -273,7 +285,7 @@ routes/       Thin route files: read the request, call a feature, render
   app/        Signed-in pages
   public/     Shared dashboard, CSV export, invites
   auth/       Sign in, sign up, sign out
-  api/        /api/v1 and /api/mcp
+  api/        /api/v2 and /api/mcp
   ingest/     /collect and /collect/duration
 features/     analytics, api-keys, auth, funnels, imports, ingest, mcp, sites
   <name>/

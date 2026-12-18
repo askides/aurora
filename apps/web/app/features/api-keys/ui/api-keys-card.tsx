@@ -36,8 +36,8 @@ export function ApiKeysCard({ keys, origin }: { keys: ApiKeyItem[]; origin: stri
           Read your sites&apos; statistics from scripts and other tools. A key can read every site
           you own or that is shared with you. Send it as{" "}
           <code className="font-mono">Authorization: Bearer &lt;key&gt;</code> to{" "}
-          <code className="font-mono">{origin}/api/v1/sites</code> or{" "}
-          <code className="font-mono">/api/v1/sites/&lt;id&gt;/stats</code>, which takes the same
+          <code className="font-mono">{origin}/api/v2/sites</code> or{" "}
+          <code className="font-mono">/api/v2/sites/&lt;id&gt;/stats</code>, which takes the same
           query string as the dashboard. The same key connects an AI assistant to{" "}
           <code className="font-mono">{origin}/api/mcp</code>, Aurora&apos;s MCP server.
         </CardDescription>

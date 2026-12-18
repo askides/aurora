@@ -320,8 +320,35 @@ async function importedHistory(wid: string, filters: ReturnType<typeof resolveFi
   return { now, before };
 }
 
-export async function loadDashboard(wid: string, url: URL) {
+/** The parts of a dashboard a caller can ask for on their own. */
+export type DashboardPart = "stats" | "series" | "breakdowns" | "goals" | "funnels";
+
+/**
+ * What to compute when not everything is wanted, as the stats API does: each
+ * of its endpoints shows one part. The parts left out come back empty.
+ */
+export type DashboardParts = {
+  parts: readonly DashboardPart[];
+  /** With `breakdowns`: only these panels. */
+  dimensions?: readonly (keyof metrics.Breakdowns)[];
+};
+
+const NO_STATISTICS: metrics.Statistics = {
+  visits: 0,
+  uniqueVisits: 0,
+  sessions: 0,
+  bounces: 0,
+  avgDuration: null,
+  avgScroll: null,
+};
+
+export async function loadDashboard(wid: string, url: URL, only?: DashboardParts) {
   const filters = resolveFilters(url);
+
+  const wants = (part: DashboardPart) => {
+    return !only || only.parts.includes(part);
+  };
+
   const { dimensions } = filters;
   // Read once for both windows, so the two halves of every trend split at the
   // same day.
@@ -344,14 +371,18 @@ export async function loadDashboard(wid: string, url: URL) {
 
   const [stats, previousStats, series, breakdowns, events, properties, funnels, notes] =
     await Promise.all([
-      metrics.statistics(wid, window),
-      metrics.statistics(wid, previous),
-      chartSeries(wid, filters, imported, { now: window.rolled, before: previous.rolled }),
-      metrics.breakdowns(wid, window),
-      metrics.customEvents(wid, window),
-      metrics.eventProperties(wid, window),
-      metrics.funnels(wid, window),
-      getAnnotations(wid, window),
+      wants("stats") ? metrics.statistics(wid, window) : NO_STATISTICS,
+      wants("stats") ? metrics.statistics(wid, previous) : NO_STATISTICS,
+      wants("series")
+        ? chartSeries(wid, filters, imported, { now: window.rolled, before: previous.rolled })
+        : [],
+      only
+        ? metrics.breakdowns(wid, window, wants("breakdowns") ? only.dimensions : [])
+        : metrics.breakdowns(wid, window),
+      wants("goals") ? metrics.customEvents(wid, window) : [],
+      wants("goals") ? metrics.eventProperties(wid, window) : [],
+      wants("funnels") ? metrics.funnels(wid, window) : [],
+      only ? [] : getAnnotations(wid, window),
     ]).catch((error: unknown) => {
       // The reports pool bounds every statement (see db.server). Past the bound
       // the answer is "this range is too much for now", which the reader can act

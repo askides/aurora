@@ -26,7 +26,7 @@ const { hashKey, mintKey } = await import("../keys.server");
 const { requireApiUser, requireApiWebsite } = await import("../auth.server");
 
 const asked = (authorization?: string) => {
-  return new Request("http://localhost/api/v1/sites", {
+  return new Request("http://localhost/api/v2/sites", {
     headers: authorization ? { authorization } : {},
   });
 };
