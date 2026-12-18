@@ -58,6 +58,16 @@ export const websites = pgTable(
     name: text("name").notNull(),
     url: text("url").notNull(),
     is_public: boolean("is_public").notNull().default(false),
+    /** Addresses and CIDR ranges whose traffic ingest drops. See exclusions.server.ts. */
+    excluded_ips: text("excluded_ips")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** Path patterns (`/admin/*`) whose traffic ingest drops. */
+    excluded_paths: text("excluded_paths")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     user_id: text("user_id")
       .notNull()
       .references(

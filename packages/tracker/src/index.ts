@@ -329,6 +329,27 @@ guard(() => {
     return;
   }
 
+  /**
+   * The site owner's own browser, opted out by hand from the console
+   * (`localStorage.aurora_ignore = "true"`, as the settings page explains).
+   * Read and never written: this script still stores nothing on anyone's
+   * device. Wrapped because storage access throws in sandboxed frames and
+   * with cookies blocked, and that must not cost a visitor their pageview.
+   */
+  let ignored = false;
+
+  try {
+    ignored = window.localStorage.getItem("aurora_ignore") === "true";
+  } catch {
+    // No storage to read is the same as no flag.
+  }
+
+  if (ignored) {
+    install(inert);
+
+    return;
+  }
+
   let collectUrl = "";
   let durationUrl = "";
 
