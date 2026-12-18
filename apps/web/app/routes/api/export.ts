@@ -1,5 +1,6 @@
 import { dashboardCsv } from "~/modules/analytics/export";
 import { loadDashboard } from "~/modules/analytics/loader.server";
+import { limitPublicReads, loadPublicDashboard } from "~/modules/analytics/public.server";
 import { requireWebsiteAccess } from "~/modules/auth/website-access.server";
 import type { Route } from "./+types/export";
 
@@ -11,9 +12,14 @@ import type { Route } from "./+types/export";
  * is public, since it holds nothing the public page does not already show.
  */
 export async function loader({ request, params }: Route.LoaderArgs) {
+  limitPublicReads(request);
+
   const website = await requireWebsiteAccess(request, params.id);
   const url = new URL(request.url);
-  const data = await loadDashboard(params.id, url);
+
+  const data = await (website.is_public
+    ? loadPublicDashboard(params.id, url)
+    : loadDashboard(params.id, url));
 
   const day = new Date(data.to).toISOString().slice(0, 10);
 
