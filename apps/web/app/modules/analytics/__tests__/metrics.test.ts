@@ -797,3 +797,38 @@ describe("entry and exit pages", () => {
     expect(text).toContain("s.is_new_session");
   });
 });
+
+describe("event properties", () => {
+  it("expands the props of custom events only, grouping before counting visitors", async () => {
+    const { text, params } = await statementFor(() => {
+      return metrics.eventProperties("wid", window);
+    });
+
+    expect(text).toContain(`jsonb_each_text("events"."props")`);
+    expect(params).toContain("event");
+    expect(params).not.toContain("pageview");
+    expect(text).not.toContain("count(DISTINCT");
+  });
+
+  it("returns one panel per key, busiest key first", async () => {
+    answer("jsonb_each_text", [
+      { key: "seats", value: "4", count: 1, unique: 1 },
+      { key: "plan", value: "pro", count: 5, unique: 4 },
+      { key: "plan", value: "free", count: 2, unique: 2 },
+    ]);
+
+    const panels = await metrics.eventProperties("wid", window);
+
+    expect(panels).toEqual([
+      {
+        key: "plan",
+        unit: "events",
+        rows: [
+          { element: "pro", count: 5, unique: 4 },
+          { element: "free", count: 2, unique: 2 },
+        ],
+      },
+      { key: "seats", unit: "events", rows: [{ element: "4", count: 1, unique: 1 }] },
+    ]);
+  });
+});
