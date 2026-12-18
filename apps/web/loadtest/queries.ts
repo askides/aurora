@@ -6,6 +6,7 @@
  *   pnpm loadtest:queries                    # the largest site, every window
  *   pnpm loadtest:queries --runs 10 --site <website id>
  *   pnpm loadtest:queries --windows 7d,30d
+ *   pnpm loadtest:queries --raw              # ignore the daily totals
  *
  * Each window is run once to warm the cache and then `--runs` times; the
  * report is the median and the slowest run, per query and for the whole
@@ -22,13 +23,17 @@ import {
   getWebsiteStatistics,
   getWebsiteViewsTimeSeries,
 } from "~/modules/analytics/queries.server";
-import { db } from "~/shared/lib/db.server";
+import { rolledDays } from "~/modules/analytics/rollup-window";
+import { getRolledUntil } from "~/modules/analytics/rollups.server";
+import { db, reportsDb } from "~/shared/lib/db.server";
 
 const { values: args } = parseArgs({
   options: {
     site: { type: "string" },
     runs: { type: "string", default: "5" },
     windows: { type: "string", default: "24h,7d,30d,90d,365d" },
+    // Read every query from raw events, as before the daily totals existed.
+    raw: { type: "boolean", default: false },
   },
 });
 
@@ -99,13 +104,16 @@ async function main() {
     )
   ).rows;
 
+  const rolledUntil = args.raw ? null : await getRolledUntil(site);
+
   console.log(
-    `site ${site}: ${siteRows.toLocaleString("en")} of ${total.toLocaleString("en")} events, ${RUNS} runs per query\n`,
+    `site ${site}: ${siteRows.toLocaleString("en")} of ${total.toLocaleString("en")} events, ${RUNS} runs per query, ${rolledUntil === null ? "raw events only" : `daily totals until ${new Date(rolledUntil).toISOString().slice(0, 10)}`}\n`,
   );
 
   for (const window of WINDOWS) {
     const end = Date.now();
-    const filters = { start: end - window.days * DAY_MS, end };
+    const start = end - window.days * DAY_MS;
+    const filters = { start, end, rolled: rolledDays(start, end, rolledUntil) };
 
     const [{ inWindow }] = (
       await db.execute<{ inWindow: number }>(
@@ -156,6 +164,12 @@ async function main() {
       );
     }
 
+    // The loader always reads the daily totals it finds, so it is only timed
+    // when they are in use.
+    if (args.raw) {
+      continue;
+    }
+
     // The whole render as the loader runs it: 17 statements at once, sharing
     // the pool. Ranges past 30 days go through ?from&to like the date picker.
     const url = new URL(
@@ -178,5 +192,5 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    await db.$client.end();
+    await Promise.all([db.$client.end(), reportsDb.$client.end()]);
   });

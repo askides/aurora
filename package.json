@@ -23,6 +23,7 @@
     "db:migrate": "pnpm --filter web db:migrate",
     "db:push": "pnpm --filter web db:push",
     "db:seed": "pnpm --filter web db:seed",
+    "db:rollup": "pnpm --filter web db:rollup",
     "db:studio": "pnpm --filter web db:studio",
     "commitlint": "commitlint",
     "release": "semantic-release",

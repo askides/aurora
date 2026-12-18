@@ -282,7 +282,9 @@ select
 from rows as r
 cross join dims
 -- The current day only reaches up to now: nothing is ever recorded in the future.
-where r.at < now()
+-- And no row past the day's end: the visitor id rotates at midnight, so ingest
+-- can never continue a session into the next UTC day.
+where r.at < now() and r.at < $2::timestamptz + interval '1 day'
 `;
 
 const DIMENSIONS = [

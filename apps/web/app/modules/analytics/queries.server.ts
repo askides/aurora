@@ -1,10 +1,24 @@
-import { and, eq, gte, lt, type SQL, sql } from "drizzle-orm";
+import { and, eq, gte, lt, or, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { events, type EventType } from "~/db/schema";
+import {
+  dailyBreakdowns,
+  dailyRevenue,
+  dailyTotals,
+  events,
+  quarterViews,
+  type EventType,
+} from "~/db/schema";
 import type { FunnelStep } from "~/modules/funnels/steps";
 import { reportsDb } from "~/shared/lib/db.server";
 import type { ChartMetric } from "./chart";
 import { FILTER_SCOPES, type DimensionFilter, type FilterKey } from "./filters";
+import {
+  EXIT_PAGES_DIMENSION,
+  GOALS_DIMENSION,
+  isoDay,
+  rawRanges,
+  type RolledDays,
+} from "./rollup-window";
 import { assertTimeseriesUnit, isValidTimeZone } from "./timezone";
 import type { Breakdown, Breakdowns, Statistics, TimeseriesRow } from "./types";
 
@@ -13,7 +27,54 @@ export type DateFilters = {
   end?: string | number | null;
   /** The dashboard's dimension filters; see filters.ts. */
   dimensions?: DimensionFilter[];
+  /**
+   * The whole days of the window the daily totals can answer (rollup-window.ts),
+   * when the loader found any. Ignored under dimension filters, which the
+   * totals cannot express.
+   */
+  rolled?: RolledDays | null;
 };
+
+/**
+ * The split a query reads with: whole days from the daily totals and the rest
+ * from events, or null to read every row from events as before.
+ */
+function rollupSplit(filters: DateFilters) {
+  const { start, end, rolled } = filters;
+
+  if (
+    !rolled ||
+    (filters.dimensions?.length ?? 0) > 0 ||
+    typeof start !== "number" ||
+    typeof end !== "number"
+  ) {
+    return null;
+  }
+
+  return {
+    days: sql`${isoDay(rolled.from)}::date and ${isoDay(rolled.to - 1)}::date`,
+    rolled,
+    // `created_at` inside the parts of the window the totals do not cover.
+    raw: rawWhere(rawRanges(start, end, rolled)),
+  };
+}
+
+function rawWhere(ranges: { start: number; end: number }[]): SQL {
+  if (ranges.length === 0) {
+    return sql`false`;
+  }
+
+  return (
+    or(
+      ...ranges.map((range) => {
+        return and(
+          gte(events.created_at, new Date(range.start)),
+          lt(events.created_at, new Date(range.end)),
+        );
+      }),
+    ) ?? sql`false`
+  );
+}
 
 /**
  * A bound as an instant, or null when there isn't one.
@@ -262,7 +323,7 @@ function matching(wid: string, filters: DateFilters) {
  * over, where `channel` counts a visit as `campaign` if it carried any utm value
  * at all — which is the question with a denominator behind it.
  */
-const BREAKDOWN_SCOPES = {
+export const BREAKDOWN_SCOPES = {
   pages: { column: events.path, unit: "views", empty: "counted" },
   // The page a visit landed on: the path of its opening pageview, which is
   // exactly the acquisition scope with `path` as the column.
@@ -354,6 +415,48 @@ export async function getWebsiteBreakdown(
   filters: DateFilters = {},
 ): Promise<Breakdown> {
   const { column, unit, empty } = BREAKDOWN_SCOPES[dimension];
+  const split = rollupSplit(filters);
+
+  if (split) {
+    // The same grouping in two halves: the daily rows already hold
+    // (count, distinct visitors) per value per day, and the raw edges are
+    // grouped the way the query below groups them. Visitors add across the
+    // two because no visitor id spans two UTC days (schema.ts).
+    const result = await reportsDb.execute<{ element: string; count: number; unique: number }>(sql`
+      select element, sum(count)::int as count, sum(visitors)::int as "unique"
+      from (
+        select ${dailyBreakdowns.value} as element, ${dailyBreakdowns.count} as count,
+          ${dailyBreakdowns.visitors} as visitors
+        from ${dailyBreakdowns}
+        where ${dailyBreakdowns.website_id} = ${wid}
+          and ${dailyBreakdowns.dimension} = ${dimension}
+          and ${dailyBreakdowns.day} between ${split.days}
+        union all
+        select element, sum(count) as count, count(*) as visitors
+        from (
+          select coalesce(${column}, '') as element, ${events.visitor_id}, count(*) as count
+          from ${events}
+          where ${events.website_id} = ${wid}
+            and ${events.type} = 'pageview'
+            and (${split.raw})
+            ${unit === "sessions" ? sql`and ${events.is_new_session}` : sql``}
+          group by 1, 2
+        ) as per_visitor
+        group by 1
+      ) as parts
+      ${empty === "omitted" ? sql`where element <> ''` : sql``}
+      group by 1
+      order by sum(count) desc, 1 asc
+      limit ${BREAKDOWN_LIMIT}
+    `);
+
+    return {
+      unit,
+      rows: result.rows.map((row) => {
+        return { element: row.element, count: Number(row.count), unique: Number(row.unique) };
+      }),
+    };
+  }
 
   const perVisitor = reportsDb
     .select({
@@ -428,7 +531,13 @@ export async function getWebsiteExitPages(
   wid: string,
   filters: DateFilters = {},
 ): Promise<Breakdown<"sessions">> {
+  const split = rollupSplit(filters);
+
   const result = await reportsDb.execute<{ element: string; count: number; unique: number }>(sql`
+    ${
+      split
+        ? rolledExits(wid, split)
+        : sql`
     with exits as (
       select distinct on (${events.session_id})
         coalesce(${events.path}, '') as element,
@@ -441,7 +550,8 @@ export async function getWebsiteExitPages(
     from exits
     group by 1
     order by count(*) desc, 1 asc
-    limit ${BREAKDOWN_LIMIT}
+    limit ${BREAKDOWN_LIMIT}`
+    }
   `);
 
   return {
@@ -488,6 +598,7 @@ export async function getWebsiteCustomEvents(
   filters: DateFilters = {},
 ): Promise<CustomEventRow[]> {
   const scope = scopedTo(wid, "event", filters);
+  const split = rollupSplit(filters);
 
   const result = await reportsDb.execute<{
     name: string;
@@ -495,7 +606,10 @@ export async function getWebsiteCustomEvents(
     unique: number;
     revenue: EventRevenue[];
   }>(sql`
-    with goals as (
+    with goals as (${
+      split
+        ? rolledGoals(wid, split)
+        : sql`
       select
         coalesce(${events.name}, '') as name,
         count(*)::int as count,
@@ -507,9 +621,13 @@ export async function getWebsiteCustomEvents(
       -- leaves the rows at the limit in an order Postgres may change between
       -- two renders of the same window.
       order by count(*) desc, 1 asc
-      limit ${BREAKDOWN_LIMIT}
+      limit ${BREAKDOWN_LIMIT}`
+    }
     ),
-    money as (
+    money as (${
+      split
+        ? rolledMoney(wid, split)
+        : sql`
       select
         coalesce(${events.name}, '') as name,
         ${events.currency} as currency,
@@ -524,7 +642,8 @@ export async function getWebsiteCustomEvents(
       where ${scope}
         and ${events.revenue} is not null
         and ${events.currency} is not null
-      group by 1, 2
+      group by 1, 2`
+    }
     )
     select
       goals.name as name,
@@ -752,22 +871,26 @@ export async function getWebsiteStatistics(
   wid: string,
   filters: DateFilters = {},
 ): Promise<Statistics> {
-  const [row] = await reportsDb
-    .select({
-      visits: sql<number>`count(*)::int`,
-      uniqueVisits: sql<number>`count(DISTINCT ${events.visitor_id})::int`,
-      sessions: sql<number>`count(DISTINCT ${events.session_id})::int`,
-      bounces: sql<number>`count(DISTINCT ${events.session_id}) FILTER (WHERE ${events.is_a_bounce})::int`,
-      // duration is double precision, so this stays a JS number; the same
-      // expression over a numeric column would arrive as a string.
-      avgDuration: sql<
-        number | null
-      >`sum(${events.duration}) / nullif(count(DISTINCT ${events.session_id}) FILTER (WHERE ${events.duration} IS NOT NULL), 0)`,
-      // avg() skips the nulls, which are the views no beacon measured.
-      avgScroll: sql<number | null>`avg(${events.scroll_depth})::float8 / 100`,
-    })
-    .from(events)
-    .where(scopedTo(wid, "pageview", filters));
+  const split = rollupSplit(filters);
+
+  const [row] = split
+    ? (await rolledStatistics(wid, split)).rows
+    : await reportsDb
+        .select({
+          visits: sql<number>`count(*)::int`,
+          uniqueVisits: sql<number>`count(DISTINCT ${events.visitor_id})::int`,
+          sessions: sql<number>`count(DISTINCT ${events.session_id})::int`,
+          bounces: sql<number>`count(DISTINCT ${events.session_id}) FILTER (WHERE ${events.is_a_bounce})::int`,
+          // duration is double precision, so this stays a JS number; the same
+          // expression over a numeric column would arrive as a string.
+          avgDuration: sql<
+            number | null
+          >`sum(${events.duration}) / nullif(count(DISTINCT ${events.session_id}) FILTER (WHERE ${events.duration} IS NOT NULL), 0)`,
+          // avg() skips the nulls, which are the views no beacon measured.
+          avgScroll: sql<number | null>`avg(${events.scroll_depth})::float8 / 100`,
+        })
+        .from(events)
+        .where(scopedTo(wid, "pageview", filters));
 
   return {
     visits: row?.visits ?? 0,
@@ -872,15 +995,40 @@ export async function getWebsiteViewsTimeSeries(
 
   const from = new Date(filters.start);
   const to = new Date(filters.end);
+  // Only pageviews are kept per quarter hour. Visitors and sessions are
+  // distinct counts, which do not add across the quarters of one bucket.
+  const split = (filters.metric ?? "pageviews") === "pageviews" ? rollupSplit(filters) : null;
 
   const result = await reportsDb.execute<{ ts: string | Date; count: number }>(sql`
-    with counts as (
+    with counts as (${
+      split
+        ? sql`
+      -- Quarter hours land in one local hour or day in every zone, since every
+      -- offset in use is a multiple of 15 minutes (schema.ts).
+      select ts, sum(count)::int as count
+      from (
+        select date_trunc(${unit}, ${quarterViews.at} AT TIME ZONE ${tz}) as ts,
+          sum(${quarterViews.views}) as count
+        from ${quarterViews}
+        where ${quarterViews.website_id} = ${wid}
+          and ${quarterViews.at} >= ${new Date(split.rolled.from)}
+          and ${quarterViews.at} < ${new Date(split.rolled.to)}
+        group by 1
+        union all
+        select date_trunc(${unit}, ${events.created_at} AT TIME ZONE ${tz}) as ts, count(*) as count
+        from ${events}
+        where ${events.website_id} = ${wid} and ${events.type} = 'pageview' and (${split.raw})
+        group by 1
+      ) as parts
+      group by 1`
+        : sql`
       select
         date_trunc(${unit}, ${events.created_at} AT TIME ZONE ${tz}) as ts,
         ${count}::int as count
       from ${events}
       where ${scopedTo(wid, "pageview", filters)}
-      group by 1
+      group by 1`
+    }
     )
     select series.ts as ts, coalesce(counts.count, 0)::int as count
     from generate_series(
@@ -898,4 +1046,117 @@ export async function getWebsiteViewsTimeSeries(
       count: Number(row.count),
     };
   });
+}
+
+type Split = NonNullable<ReturnType<typeof rollupSplit>>;
+
+/**
+ * The headline figures from the daily totals plus the raw edges. Every figure
+ * is a sum of the two halves: see schema.ts for why distinct visitors and
+ * sessions add across UTC days. `avgDuration` is recombined from its sum and
+ * its count rather than averaged twice.
+ */
+function rolledStatistics(wid: string, split: Split) {
+  return reportsDb.execute<Statistics>(sql`
+    select
+      coalesce(sum(pageviews), 0)::int as "visits",
+      coalesce(sum(visitors), 0)::int as "uniqueVisits",
+      coalesce(sum(sessions), 0)::int as "sessions",
+      coalesce(sum(bounces), 0)::int as "bounces",
+      sum(duration_sum) / nullif(sum(timed_sessions), 0) as "avgDuration",
+      sum(scroll_sum)::float8 / nullif(sum(scrolled_views), 0) / 100 as "avgScroll"
+    from (
+      select ${dailyTotals.pageviews} as pageviews, ${dailyTotals.visitors} as visitors,
+        ${dailyTotals.sessions} as sessions, ${dailyTotals.bounces} as bounces,
+        ${dailyTotals.duration_sum} as duration_sum, ${dailyTotals.timed_sessions} as timed_sessions,
+        ${dailyTotals.scroll_sum} as scroll_sum, ${dailyTotals.scrolled_views} as scrolled_views
+      from ${dailyTotals}
+      where ${dailyTotals.website_id} = ${wid} and ${dailyTotals.day} between ${split.days}
+      union all
+      select count(*), count(distinct ${events.visitor_id}), count(distinct ${events.session_id}),
+        count(distinct ${events.session_id}) filter (where ${events.is_a_bounce}),
+        sum(${events.duration}),
+        count(distinct ${events.session_id}) filter (where ${events.duration} is not null),
+        sum(${events.scroll_depth}),
+        count(${events.scroll_depth})
+      from ${events}
+      where ${events.website_id} = ${wid} and ${events.type} = 'pageview' and (${split.raw})
+    ) as parts
+  `);
+}
+
+/** The `goals` CTE of getWebsiteCustomEvents, from the daily totals plus the raw edges. */
+function rolledGoals(wid: string, split: Split) {
+  return sql`
+      select name, sum(count)::int as count, sum(visitors)::int as "unique"
+      from (
+        select ${dailyBreakdowns.value} as name, ${dailyBreakdowns.count} as count,
+          ${dailyBreakdowns.visitors} as visitors
+        from ${dailyBreakdowns}
+        where ${dailyBreakdowns.website_id} = ${wid}
+          and ${dailyBreakdowns.dimension} = ${GOALS_DIMENSION}
+          and ${dailyBreakdowns.day} between ${split.days}
+        union all
+        select coalesce(${events.name}, ''), count(*), count(distinct ${events.visitor_id})
+        from ${events}
+        where ${events.website_id} = ${wid} and ${events.type} = 'event' and (${split.raw})
+        group by 1
+      ) as parts
+      group by 1
+      order by sum(count) desc, 1 asc
+      limit ${BREAKDOWN_LIMIT}`;
+}
+
+/** The `money` CTE of getWebsiteCustomEvents, from the daily totals plus the raw edges. */
+function rolledMoney(wid: string, split: Split) {
+  return sql`
+      select name, currency, sum(total)::float8 as total
+      from (
+        select ${dailyRevenue.name} as name, ${dailyRevenue.currency} as currency,
+          ${dailyRevenue.total} as total
+        from ${dailyRevenue}
+        where ${dailyRevenue.website_id} = ${wid} and ${dailyRevenue.day} between ${split.days}
+        union all
+        select coalesce(${events.name}, ''), ${events.currency}, sum(${events.revenue})
+        from ${events}
+        where ${events.website_id} = ${wid}
+          and ${events.type} = 'event'
+          and (${split.raw})
+          and ${events.revenue} is not null
+          and ${events.currency} is not null
+        group by 1, 2
+      ) as parts
+      group by 1, 2`;
+}
+
+/**
+ * Exit pages from the daily totals plus the raw edges. A session never spans
+ * two UTC days, so its last page in the window is its last page of one day:
+ * either inside a rolled-up day or inside a raw edge, never split across both.
+ */
+function rolledExits(wid: string, split: Split) {
+  return sql`
+    select element, sum(count)::int as count, sum(visitors)::int as "unique"
+    from (
+      select ${dailyBreakdowns.value} as element, ${dailyBreakdowns.count} as count,
+        ${dailyBreakdowns.visitors} as visitors
+      from ${dailyBreakdowns}
+      where ${dailyBreakdowns.website_id} = ${wid}
+        and ${dailyBreakdowns.dimension} = ${EXIT_PAGES_DIMENSION}
+        and ${dailyBreakdowns.day} between ${split.days}
+      union all
+      select element, count(*), count(distinct visitor)
+      from (
+        select distinct on (${events.session_id})
+          coalesce(${events.path}, '') as element,
+          ${events.visitor_id} as visitor
+        from ${events}
+        where ${events.website_id} = ${wid} and ${events.type} = 'pageview' and (${split.raw})
+        order by ${events.session_id}, ${events.created_at} desc, ${events.id} desc
+      ) as exits
+      group by 1
+    ) as parts
+    group by 1
+    order by sum(count) desc, 1 asc
+    limit ${BREAKDOWN_LIMIT}`;
 }
