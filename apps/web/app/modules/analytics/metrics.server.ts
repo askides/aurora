@@ -1,4 +1,5 @@
 import localeCodes from "locale-codes";
+import type { DimensionFilter } from "./filters";
 import {
   BREAKDOWN_DIMENSIONS,
   getWebsiteBreakdown,
@@ -29,7 +30,7 @@ export type {
 };
 
 /** The window every panel is asked for, as epoch milliseconds. */
-type Window = { start: number; end: number };
+type Window = { start: number; end: number; dimensions?: DimensionFilter[] };
 
 /**
  * The chart's series, one point per bucket, gaps included.
@@ -45,7 +46,7 @@ type Window = { start: number; end: number };
  */
 export async function timeseries(
   wid: string,
-  filters: { start: number; end: number; unit: string; tz: string },
+  filters: Window & { unit: string; tz: string },
 ): Promise<TimeseriesPoint[]> {
   const rows = await getWebsiteViewsTimeSeries(wid, filters);
 
@@ -109,6 +110,9 @@ function toLocaleName(row: BreakdownRow): BreakdownRow {
 
   return {
     ...row,
+    // The tag the row stands for, which is what a filter on it has to match:
+    // the display name is not stored anywhere.
+    values: row.values ?? [row.element],
     element: locale.location ? `${locale.name} (${locale.location})` : locale.name,
   };
 }
