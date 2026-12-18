@@ -51,7 +51,7 @@ function siteHref(url: string) {
   return /^https?:\/\//i.test(url) ? url : `https://${url}`;
 }
 
-export default function PublicAnalytics({ loaderData }: Route.ComponentProps) {
+export default function PublicAnalytics({ loaderData, params }: Route.ComponentProps) {
   const { website } = loaderData;
 
   return (
@@ -74,7 +74,7 @@ export default function PublicAnalytics({ loaderData }: Route.ComponentProps) {
           </PageHeading>
         </PageHeader>
 
-        <AnalyticsDashboard data={loaderData} />
+        <AnalyticsDashboard data={loaderData} exportPath={`/websites/${params.id}/export.csv`} />
       </Page>
     </PublicShell>
   );
