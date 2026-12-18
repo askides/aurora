@@ -7,6 +7,11 @@ import type { Breakdowns, Statistics } from "../types";
 // What the panels contain is covered in metrics.test.ts. What is under test
 // here is the window arithmetic, the shape the dashboard destructures, and that
 // the loader asks for all of it at once.
+// Imported history has its own tests; here there is none.
+vi.mock("~/modules/imports/queries.server", () => {
+  return { importedFor: vi.fn().mockResolvedValue(null) };
+});
+
 vi.mock("../saved.server", () => {
   return { getAnnotations: vi.fn().mockResolvedValue([]) };
 });
@@ -476,6 +481,7 @@ describe("loadDashboard", () => {
         "previousStats",
         "series",
         "breakdowns",
+        "includesImported",
         "events",
         "properties",
         "funnels",

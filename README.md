@@ -127,6 +127,13 @@ Filters can be saved as named segments and reapplied from the Segments menu,
 and notes can be pinned to a day on the chart (a launch, an outage) to explain
 what moved the numbers.
 
+History from before Aurora can be imported in a site's settings, from Google
+Analytics 4 (with a service account key that is used once and not stored) or
+from CSV files of daily totals, pages and sources. Imported days stop the day
+before the site's first tracked pageview, and are added to the figures, the
+daily chart, top pages and referrers whenever no filter is applied; they are
+totals, so they cannot be filtered or split further.
+
 With outgoing mail configured, everyone who can open a site can subscribe on
 their Account page to a weekly or monthly report (the last whole week or month
 in UTC, against the one before) and to alerts when visitors in an hour reach a

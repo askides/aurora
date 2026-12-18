@@ -71,6 +71,13 @@
       "when": 1797625016589,
       "tag": "0009_quick_rockslide",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797625816281,
+      "tag": "0010_far_impossible_man",
+      "breakpoints": true
     }
   ]
 }
