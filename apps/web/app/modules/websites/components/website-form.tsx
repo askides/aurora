@@ -63,12 +63,15 @@ export function WebsiteForm({
   error,
   shareLink,
   snippet,
+  embed,
 }: {
   isNew?: boolean;
   values?: WebsiteFormValues;
   error?: string;
   shareLink?: string;
   snippet?: string;
+  /** The iframe that shows the public dashboard on another site. */
+  embed?: string;
 }) {
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
@@ -180,6 +183,35 @@ export function WebsiteForm({
                       </InputGroupButton>
                     </InputGroupAddon>
                   </InputGroup>
+                </Field>
+              )}
+
+              {isPublic && embed && (
+                <Field>
+                  <FieldTitle>Embed code</FieldTitle>
+                  <div className="relative">
+                    <pre className="max-h-40 overflow-auto rounded-lg bg-muted px-3 py-2 pr-11 font-mono text-xs leading-6 break-all whitespace-pre-wrap">
+                      {embed}
+                    </pre>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label="Copy embed code"
+                      className="absolute top-1 right-1"
+                      onClick={() => {
+                        return copyToClipboard(embed, "Embed code copied");
+                      }}
+                    >
+                      <CopyIcon />
+                    </Button>
+                  </div>
+                  <FieldDescription>
+                    Shows the public dashboard inside another site, without Aurora&apos;s header.
+                    Change <code className="font-mono">theme=light</code> to{" "}
+                    <code className="font-mono">dark</code>, or add{" "}
+                    <code className="font-mono">&amp;background=transparent</code>.
+                  </FieldDescription>
                 </Field>
               )}
             </FieldGroup>

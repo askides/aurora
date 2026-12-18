@@ -50,7 +50,14 @@ export const headers: Route.HeadersFunction = () => {
  */
 const themeScript = `
 try {
-  var stored = localStorage.getItem("aurora-theme");
+  // An embedded dashboard is told its theme by the page that frames it.
+  var params = new URLSearchParams(location.search);
+  var forced = params.get("theme");
+  if (params.get("embed") === "true" && params.get("background") === "transparent") {
+    document.documentElement.dataset.embed = "transparent";
+  }
+  var stored = forced === "light" || forced === "dark" ? forced
+    : localStorage.getItem("aurora-theme");
   var dark = stored ? stored === "dark"
     : window.matchMedia("(prefers-color-scheme: dark)").matches;
   if (dark) document.documentElement.classList.add("dark");
