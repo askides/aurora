@@ -2,12 +2,15 @@ import { and, eq, gte, lt, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { events, type EventType } from "~/db/schema";
 import { reportsDb } from "~/shared/lib/db.server";
+import { FILTER_SCOPES, type DimensionFilter, type FilterKey } from "./filters";
 import { assertTimeseriesUnit, isValidTimeZone } from "./timezone";
 import type { Breakdown, Breakdowns, Statistics, TimeseriesRow } from "./types";
 
 export type DateFilters = {
   start?: string | number | null;
   end?: string | number | null;
+  /** The dashboard's dimension filters; see filters.ts. */
+  dimensions?: DimensionFilter[];
 };
 
 /**
@@ -96,8 +99,108 @@ export function assertZoneName(tz: string) {
  * headline tile claims to be showing.
  */
 const scopedTo = (wid: string, type: EventType, filters: DateFilters) => {
-  return and(eq(events.website_id, wid), eq(events.type, type), ...withinRange(filters));
+  return and(
+    eq(events.website_id, wid),
+    eq(events.type, type),
+    ...withinRange(filters),
+    ...matching(wid, filters),
+  );
 };
+
+/** The column behind each filter key. */
+const FILTER_COLUMNS: Record<FilterKey, string> = {
+  page: events.path.name,
+  channel: events.channel.name,
+  referrer: events.referrer_host.name,
+  browser: events.browser.name,
+  os: events.os.name,
+  device: events.device.name,
+  country: events.country.name,
+  locale: events.locale.name,
+  utm_source: events.utm_source.name,
+  utm_medium: events.utm_medium.name,
+  utm_campaign: events.utm_campaign.name,
+  utm_term: events.utm_term.name,
+  utm_content: events.utm_content.name,
+};
+
+/**
+ * How far before the window a visit that is still running inside it can have
+ * started. The visitor id a session hangs off rotates at midnight UTC, so no
+ * session outlives a UTC day; 24 hours covers the longest one.
+ */
+const SESSION_REACH_MS = 86_400_000;
+
+/**
+ * `coalesce(col, '') IN (…)` for one dimension, on the given table alias.
+ *
+ * Matched through the same `coalesce` the breakdowns group by, so the empty
+ * bucket a panel draws ("Unknown", "No referrer") is the bucket clicking it
+ * filters to.
+ */
+function valueMatch(alias: string, { key, values }: DimensionFilter) {
+  const column = sql`${sql.identifier(alias)}.${sql.identifier(FILTER_COLUMNS[key])}`;
+
+  const list = sql.join(
+    values.map((value) => {
+      return sql`${value}`;
+    }),
+    sql`, `,
+  );
+
+  return sql`coalesce(${column}, '') IN (${list})`;
+}
+
+/**
+ * The dimension filters as predicates on `events`.
+ *
+ * View-scoped dimensions match the row itself. Acquisition dimensions only live
+ * on the pageview that opened a visit, so they are matched by session: the row
+ * is kept when its session's opening pageview matches all of them. That keeps
+ * every page of a visit that arrived from google.com, and every goal it fired,
+ * where a row-by-row match would keep only its first pageview.
+ *
+ * The session lookup is bounded to the window, reaching back one day for visits
+ * that were already running when it opened, so it walks the same
+ * `(website_id, type, created_at)` index range as the query around it.
+ */
+function matching(wid: string, filters: DateFilters) {
+  const dimensions = filters.dimensions ?? [];
+
+  const byView = dimensions.filter((f) => {
+    return FILTER_SCOPES[f.key] === "view";
+  });
+
+  const bySession = dimensions.filter((f) => {
+    return FILTER_SCOPES[f.key] === "session";
+  });
+
+  const conditions = byView.map((f) => {
+    return valueMatch("events", f);
+  });
+
+  if (bySession.length > 0) {
+    const from = instant(filters.start ?? null);
+    const to = instant(filters.end ?? null);
+
+    conditions.push(sql`${sql.identifier("events")}.${sql.identifier("session_id")} IN (
+      select s.session_id from ${events} as s
+      where s.website_id = ${wid}
+        and s.type = 'pageview'
+        and s.is_new_session
+        ${from ? sql`and s.created_at >= ${new Date(from.getTime() - SESSION_REACH_MS)}::timestamptz` : sql``}
+        ${to ? sql`and s.created_at < ${to}::timestamptz` : sql``}
+        and ${sql.join(
+          bySession.map((f) => {
+            return valueMatch("s", f);
+          }),
+          sql` and `,
+        )}
+    )`);
+  }
+
+  return conditions;
+}
 /**
  * Metrics
  *
@@ -527,7 +630,7 @@ function bucketAt(value: string | Date): Date {
  */
 export async function getWebsiteViewsTimeSeries(
   wid: string,
-  filters: { start: number; end: number; unit: string; tz: string },
+  filters: DateFilters & { start: number; end: number; unit: string; tz: string },
 ): Promise<TimeseriesRow[]> {
   const unit = assertTimeseriesUnit(filters.unit);
   const tz = assertZoneName(filters.tz);

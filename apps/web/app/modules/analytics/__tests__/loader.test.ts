@@ -459,6 +459,7 @@ describe("loadDashboard", () => {
         "to",
         "unit",
         "tz",
+        "filters",
         "stats",
         "previousStats",
         "series",
@@ -502,8 +503,8 @@ describe("loadDashboard", () => {
 
     expect(vi.mocked(metrics.statistics).mock.calls).toEqual(
       expect.arrayContaining([
-        ["wid", { start: from, end: to }],
-        ["wid", { start: from - (to - from), end: from }],
+        ["wid", { start: from, end: to, dimensions: [] }],
+        ["wid", { start: from - (to - from), end: from, dimensions: [] }],
       ]),
     );
   });
@@ -514,11 +515,33 @@ describe("loadDashboard", () => {
     expect(vi.mocked(metrics.breakdowns)).toHaveBeenCalledWith("wid", {
       start: from,
       end: to,
+      dimensions: [],
     });
     expect(vi.mocked(metrics.customEvents)).toHaveBeenCalledWith("wid", {
       start: from,
       end: to,
+      dimensions: [],
     });
+  });
+
+  it("applies the URL's filters to both windows alike", async () => {
+    const { from, to, filters } = await loadDashboard(
+      "wid",
+      url("?range=LAST_7_DAYS&country=IT&channel=search"),
+    );
+
+    const dimensions = [
+      { key: "channel", values: ["search"] },
+      { key: "country", values: ["IT"] },
+    ];
+
+    expect(filters).toEqual(dimensions);
+    expect(vi.mocked(metrics.statistics).mock.calls).toEqual(
+      expect.arrayContaining([
+        ["wid", { start: from, end: to, dimensions }],
+        ["wid", { start: from - (to - from), end: from, dimensions }],
+      ]),
+    );
   });
 
   it("hands the series the bucket and the zone, which only the loader knows", async () => {
@@ -529,6 +552,7 @@ describe("loadDashboard", () => {
     expect(vi.mocked(metrics.timeseries)).toHaveBeenCalledWith("wid", {
       start: from,
       end: to,
+      dimensions: [],
       unit: "day",
       tz: "Asia/Kolkata",
     });

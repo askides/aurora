@@ -1,8 +1,10 @@
 import { ArrowRightIcon, CircleAlertIcon } from "lucide-react";
 import { Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
+import { limitAuthAttempts } from "~/modules/auth/attempts.server";
 import { verify } from "~/modules/auth/hash.server";
 import { getUserByEmail } from "~/modules/auth/queries.server";
+import { safeRedirect } from "~/modules/auth/redirect";
 import { createUserSession, getCurrentUser } from "~/modules/auth/session.server";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
@@ -26,17 +28,20 @@ export async function loader({ request }: Route.LoaderArgs) {
     return redirect("/");
   }
 
-  const redirectTo = new URL(request.url).searchParams.get("redirectTo") ?? "/";
-
   return {
-    // Only relative paths, so ?redirectTo can't bounce to another origin.
-    redirectTo: redirectTo.startsWith("/") ? redirectTo : "/",
+    redirectTo: safeRedirect(new URL(request.url).searchParams.get("redirectTo")),
   };
 }
 
 export async function action({ request }: Route.ActionArgs) {
+  // Before the body is read and long before bcrypt runs.
+  const limited = limitAuthAttempts(request);
+
+  if (limited) {
+    return limited;
+  }
+
   const formData = await request.formData();
-  const redirectTo = String(formData.get("redirectTo") || "/");
 
   const parsed = signInSchema.safeParse({
     email: formData.get("email"),
@@ -57,10 +62,10 @@ export async function action({ request }: Route.ActionArgs) {
     return { error: "Invalid email or password." };
   }
 
-  // Only allow relative paths, so ?redirectTo can't bounce to another origin.
-  const safeRedirect = redirectTo.startsWith("/") ? redirectTo : "/";
+  // The hidden field is as untrusted as the query string it was filled from.
+  const redirectTo = safeRedirect(formData.get("redirectTo")?.toString());
 
-  return createUserSession(user.id, safeRedirect);
+  return createUserSession(user, redirectTo);
 }
 
 export default function SignIn({ loaderData, actionData }: Route.ComponentProps) {

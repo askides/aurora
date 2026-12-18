@@ -32,6 +32,7 @@ import { Button } from "~/shared/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "~/shared/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "~/shared/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/shared/ui/tabs";
+import type { FilterKey } from "../filters";
 import type { Breakdown, BreakdownRow, BreakdownUnit } from "../types";
 import {
   COLLAPSED_ROWS,
@@ -75,7 +76,12 @@ export type BreakdownTab = {
   value: string;
   label: string;
   kind: BreakdownKind;
+  /** The dashboard filter a click on one of this tab's rows adds. */
+  filter?: FilterKey;
 } & Breakdown;
+
+/** Called with every stored value a clicked row stands for. */
+export type OnFilter = (key: FilterKey, values: string[]) => void;
 
 const EMPTY_HINT = "Try a wider range, or check that the tracking snippet is installed.";
 
@@ -142,7 +148,7 @@ function iconFor(kind: BreakdownKind, value: string): LucideIcon {
   return KIND_ICON[kind];
 }
 
-function labelFor(kind: BreakdownKind, value: string) {
+export function labelFor(kind: BreakdownKind, value: string) {
   if (kind === "referrer") {
     return formatReferrer(value);
   }
@@ -203,6 +209,8 @@ function mergeRows(rows: BreakdownRow[]) {
     if (found) {
       found.count += row.count;
       found.unique += row.unique;
+      // Both tags stay filterable: the merged row is every value behind it.
+      found.values = [...(found.values ?? [found.element]), ...(row.values ?? [row.element])];
     } else {
       merged.set(row.element, { ...row });
     }
@@ -224,10 +232,12 @@ function BreakdownRowItem({
   row,
   kind,
   maxCount,
+  onFilter,
 }: {
   row: BreakdownRow;
   kind: BreakdownKind;
   maxCount: number;
+  onFilter?: (values: string[]) => void;
 }) {
   const Icon = iconFor(kind, row.element);
   const label = labelFor(kind, row.element);
@@ -273,9 +283,22 @@ function BreakdownRowItem({
           ) : (
             <Icon className="size-3.5 shrink-0 text-muted-foreground" />
           )}
-          <span className="min-w-0 truncate" title={row.element || label}>
-            {label}
-          </span>
+          {onFilter ? (
+            <button
+              type="button"
+              className="min-w-0 cursor-pointer truncate text-left hover:underline focus-visible:underline focus-visible:outline-none"
+              title={`Filter by ${row.element || label}`}
+              onClick={() => {
+                return onFilter(row.values ?? [row.element]);
+              }}
+            >
+              {label}
+            </button>
+          ) : (
+            <span className="min-w-0 truncate" title={row.element || label}>
+              {label}
+            </span>
+          )}
         </span>
       </th>
       <td className="relative h-8 px-2 text-right num" title={formatNumber(row.count)}>
@@ -291,7 +314,16 @@ function BreakdownRowItem({
   );
 }
 
-function BreakdownList({ tab, title }: { tab: BreakdownTab; title: string }) {
+function BreakdownList({
+  tab,
+  title,
+  onFilter,
+}: {
+  tab: BreakdownTab;
+  title: string;
+  onFilter?: OnFilter;
+}) {
+  const { filter } = tab;
   const [expanded, setExpanded] = useState(false);
 
   const sorted = useMemo(() => {
@@ -340,7 +372,19 @@ function BreakdownList({ tab, title }: { tab: BreakdownTab; title: string }) {
           <tbody>
             {visible.map((row) => {
               return (
-                <BreakdownRowItem key={row.element} row={row} kind={tab.kind} maxCount={maxCount} />
+                <BreakdownRowItem
+                  key={row.element}
+                  row={row}
+                  kind={tab.kind}
+                  maxCount={maxCount}
+                  onFilter={
+                    filter && onFilter
+                      ? (values) => {
+                          return onFilter(filter, values);
+                        }
+                      : undefined
+                  }
+                />
               );
             })}
           </tbody>
@@ -371,10 +415,12 @@ export function BreakdownPanel({
   title,
   tabs,
   hint,
+  onFilter,
 }: {
   title: string;
   tabs: BreakdownTab[];
   hint?: string;
+  onFilter?: OnFilter;
 }) {
   const header = (
     <CardTitle className="flex h-7 items-center gap-1 text-sm font-medium">
@@ -395,7 +441,7 @@ export function BreakdownPanel({
           {header}
         </CardHeader>
         <CardContent className="flex flex-1 flex-col px-2">
-          <BreakdownList tab={tabs[0]} title={title} />
+          <BreakdownList tab={tabs[0]} title={title} onFilter={onFilter} />
         </CardContent>
       </Card>
     );
@@ -429,7 +475,7 @@ export function BreakdownPanel({
             // Kept mounted so each list holds its own expanded state across switches.
             <TabsContent key={tab.value} value={tab.value} keepMounted>
               <CardContent className="flex h-full flex-col px-2">
-                <BreakdownList tab={tab} title={title} />
+                <BreakdownList tab={tab} title={title} onFilter={onFilter} />
               </CardContent>
             </TabsContent>
           );

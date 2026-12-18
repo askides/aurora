@@ -1,6 +1,7 @@
 import { CircleAlertIcon } from "lucide-react";
 import { Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
+import { limitAuthAttempts } from "~/modules/auth/attempts.server";
 import { createUser, getUserByEmail } from "~/modules/auth/queries.server";
 import { createUserSession, getCurrentUser } from "~/modules/auth/session.server";
 import { isUniqueViolation } from "~/shared/lib/pg-errors.server";
@@ -19,9 +20,10 @@ export const meta = () => {
 /**
  * Registration is open. This replaced /setup, which was gated to the first
  * account on the instance: anyone who can reach the sign-in page can now create
- * one, and there is nothing else in front of it — no email verification, no
- * invite, no rate limit on this route. A deployment that does not want that has
- * to put something in front of it.
+ * one, and there is nothing else in front of it — no email verification and no
+ * invite, only the per-client attempt limit it shares with /signin. A
+ * deployment that does not want open registration has to put something in
+ * front of it.
  */
 export const signupSchema = z.object({
   firstname: z.string().min(1, "First name is required"),
@@ -47,6 +49,12 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export async function action({ request }: Route.ActionArgs) {
+  const limited = limitAuthAttempts(request);
+
+  if (limited) {
+    return limited;
+  }
+
   const formData = await request.formData();
   const password = String(formData.get("password") ?? "");
 
@@ -75,7 +83,7 @@ export async function action({ request }: Route.ActionArgs) {
   try {
     const user = await createUser(parsed.data);
 
-    return createUserSession(user.id, "/");
+    return createUserSession(user, "/");
   } catch (error) {
     if (isUniqueViolation(error)) {
       return { error: "An account with that email already exists." };

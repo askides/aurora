@@ -38,6 +38,13 @@ export type BreakdownRow = {
    * every panel already keys off it.
    */
   unique: number;
+  /**
+   * The stored values this row stands for, when `element` is a display label
+   * rather than one of them. Only the locales panel rewrites its rows (tag to
+   * language name), and several tags can share a name, so a filter on the row
+   * has to match all of them. Absent means `element` is the stored value.
+   */
+  values?: string[];
 };
 
 /** One panel: its rows and the unit they are counted in, never one without the other. */

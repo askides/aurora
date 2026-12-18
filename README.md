@@ -90,6 +90,10 @@ cover pages, referrers, acquisition channels, countries, browsers, operating
 systems, devices, languages and the full set of UTM parameters, plus custom
 events with their props and revenue.
 
+Click any row in a panel to filter the whole dashboard by it; filters stack,
+stay in the URL, and acquisition filters (channel, referrer, UTM) keep every
+page of the visits that arrived that way.
+
 Any site can be flagged public, which exposes its dashboard read-only at
 `/websites/:id/s/analytics` without a login.
 
