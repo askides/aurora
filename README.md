@@ -95,7 +95,8 @@ stay in the URL, and acquisition filters (channel, referrer, UTM) keep every
 page of the visits that arrived that way.
 
 The Pages card also lists entry and exit pages: the page each visit started
-and ended on.
+and ended on. Props passed with custom events get their own Properties card,
+one tab per key.
 
 Any site can be flagged public, which exposes its dashboard read-only at
 `/websites/:id/s/analytics` without a login.
