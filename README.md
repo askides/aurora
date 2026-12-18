@@ -54,6 +54,7 @@ docker run -d --name aurora -p 3000:3000 \
   -e DATABASE_URL=postgres://user:password@host:5432/aurora \
   -e SESSION_SECRET="$(openssl rand -base64 32)" \
   -e AURORA_SALT="$(openssl rand -base64 32)" \
+  -e AURORA_IP_HEADER=none \
   ghcr.io/askides/aurora:latest
 ```
 
@@ -64,21 +65,22 @@ Then open `http://localhost:3000/signup`, create an account, and add a site.
 
 ## Configuration
 
-| Variable                | Required             | Description                                                                                   |
-| ----------------------- | -------------------- | --------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`          | yes                  | Postgres connection string, used at runtime and for migrations.                               |
-| `SESSION_SECRET`        | yes                  | Signs the session cookie. `openssl rand -base64 32`.                                          |
-| `AURORA_SALT`           | yes in production    | HMAC salt for visitor ids. Without it they would be derivable by anyone, so boot fails.       |
-| `AURORA_IP_HEADER`      | strongly recommended | The forwarding header your proxy overwrites, e.g. `cf-connecting-ip`.                         |
-| `AURORA_COUNTRY_HEADER` | no                   | The header your edge writes the country code into, when it isn't one of the three known ones. |
+| Variable                | Required          | Description                                                                                    |
+| ----------------------- | ----------------- | ---------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`          | yes               | Postgres connection string, used at runtime and for migrations.                                |
+| `SESSION_SECRET`        | yes               | Signs the session cookie. `openssl rand -base64 32`.                                           |
+| `AURORA_SALT`           | yes in production | HMAC salt for visitor ids. Without it they would be derivable by anyone, so boot fails.        |
+| `AURORA_IP_HEADER`      | yes in production | The forwarding header your proxy overwrites, e.g. `cf-connecting-ip`, or `none` with no proxy. |
+| `AURORA_COUNTRY_HEADER` | no                | The header your edge writes the country code into, when it isn't one of the three known ones.  |
 
 `AURORA_IP_HEADER` deserves a word. Every forwarding header is client-supplied
 until some hop overwrites it, and which hop that is depends on your topology
-rather than on anything the request can prove. Left unset in production, Aurora
-warns at boot and falls back to guessing among `cf-connecting-ip`, `x-real-ip`
-and `x-forwarded-for` — all of which a client can set, which makes visitor,
-session and bounce figures forgeable. Name your trusted hop and nothing else is
-consulted.
+rather than on anything the request can prove. Guessing among them would let any
+client pick its own address, which makes visitor, session and bounce figures
+forgeable, so in production Aurora refuses to start until you name the header:
+`cf-connecting-ip` behind Cloudflare, `x-real-ip` or `x-forwarded-for` behind
+nginx, Caddy or Traefik. Set it to `none` when nothing is in front of Aurora;
+no header is believed then, and visitors are told apart by browser alone.
 
 ## Adding the tracker to a site
 

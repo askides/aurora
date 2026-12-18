@@ -2,45 +2,39 @@ import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 
 /**
- * Which header carries the client's address, when the deployment knows.
+ * Which header carries the client's address.
  *
  * Every forwarding header is client-supplied until some hop overwrites it, so
  * "which one do I believe" is a fact about the topology in front of this
- * process and cannot be guessed from the request. A deployment that cares names
- * its trusted hop here — `AURORA_IP_HEADER=cf-connecting-ip` — and nothing else
- * is consulted.
+ * process and cannot be guessed from the request. The deployment names its
+ * trusted hop here, `AURORA_IP_HEADER=cf-connecting-ip`, and nothing else is
+ * consulted. `none` says there is no proxy in front, and no header is believed.
  */
 const CONFIGURED_HEADER = process.env.AURORA_IP_HEADER?.trim().toLowerCase();
 
+/** `AURORA_IP_HEADER=none`: nothing in front of this process sets a header to trust. */
+const NO_PROXY = "none";
+
 /**
- * Said out loud at boot, because it cannot be fixed from inside this file.
+ * Required in production, because guessing is forgeable.
  *
- * Every header consulted below is client-supplied until a hop overwrites it,
- * and whether a hop does is a fact about the topology that no request carries.
- * So on a deployment with nothing in front of this process, a caller who knows
- * only the public `wid` can put any address they like in `cf-connecting-ip`,
- * `x-real-ip` or `x-forwarded-for` and get it believed — a fresh `visitor_id`
- * and a fresh 240-token rate bucket per value, which inflates Daily Visitors,
- * Sessions and Bounce rate at will and takes the limiter out of the picture
- * entirely. Verified against a scratch database: five forged addresses produce
- * five visitors and five sessions, all flagged new.
- *
- * Distrusting the two single-address headers and keeping XFF — the obvious
- * half-measure — closes nothing: XFF alone reproduces it exactly, because with
- * no proxy the caller owns the rightmost entry too. The only sound rule is to
- * believe no header the operator has not named, and defaulting to that would
- * silently collapse every proxied install that relies on the guess below into
- * one visitor for the whole day. So the guess stays and the condition on it
- * gets stated, once, where an operator will see it.
+ * With nothing in front of this process, a caller who knows only the public
+ * site id can put any address in `cf-connecting-ip`, `x-real-ip` or
+ * `x-forwarded-for` and get it believed: a fresh `visitor_id` and a fresh rate
+ * bucket per value, which inflates visitors, sessions and bounce rate at will
+ * and takes the limiter out of the picture. Believing no header by default
+ * would instead collapse every proxied install into one visitor a day. Neither
+ * is a safe default, so there is none: the operator says which it is, and the
+ * process refuses to start until they do, like it does for `AURORA_SALT`.
  */
 if (!CONFIGURED_HEADER && process.env.NODE_ENV === "production") {
-  console.warn(
-    "aurora: AURORA_IP_HEADER is not set. Visitor identity and rate limiting fall back to guessing among cf-connecting-ip, x-real-ip and x-forwarded-for — all of which any client can set. If this process is not behind a proxy that overwrites one of them, set AURORA_IP_HEADER to that header, or treat the visitor, session and bounce figures as forgeable.",
+  throw new Error(
+    "AURORA_IP_HEADER is required in production. Set it to the header your proxy overwrites with the visitor's address (cf-connecting-ip, x-real-ip or x-forwarded-for), or to none when nothing is in front of Aurora.",
   );
 }
 
 /**
- * The guess when it does not.
+ * The guess outside production, so development and tests need no setup.
  *
  * `cf-connecting-ip` and `x-real-ip` first, and X-Forwarded-For last, which is
  * the opposite of the obvious order and the point of it: the first two are
@@ -81,6 +75,10 @@ function trustedHop(value: string | null): string {
  * request.
  */
 export function clientIp(headers: Headers): string {
+  if (CONFIGURED_HEADER === NO_PROXY) {
+    return "";
+  }
+
   if (CONFIGURED_HEADER) {
     return trustedHop(headers.get(CONFIGURED_HEADER));
   }
