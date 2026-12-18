@@ -124,6 +124,13 @@ Filters can be saved as named segments and reapplied from the Segments menu,
 and notes can be pinned to a day on the chart (a launch, an outage) to explain
 what moved the numbers.
 
+A site can be shared with other people on the same Aurora from its settings.
+Members are viewers, who see the dashboard, or admins, who can also change the
+settings and the members; only the owner can delete the site or transfer it to
+a member. Aurora sends no mail, so an invitation is a link you pass on
+yourself: it works once, for seven days, and whoever opens it signs in or
+creates an account to accept.
+
 Any site can be flagged public, which exposes its dashboard read-only at
 `/websites/:id/s/analytics` without a login.
 
@@ -137,10 +144,11 @@ curl -H "Authorization: Bearer aur_..." \
   "https://aurora.example.com/api/v1/sites/<site id>/stats?range=30d&tz=Europe/Rome&country=IT"
 ```
 
-`/api/v1/sites` lists your sites. `/api/v1/sites/:id/stats` returns everything
-the dashboard shows as JSON and takes the dashboard's own query parameters, so
-the query string of any dashboard URL works as is. A key reads every site its
-owner owns, is shown once when it is created, and is stored only as a hash.
+`/api/v1/sites` lists your sites and the ones shared with you.
+`/api/v1/sites/:id/stats` returns everything the dashboard shows as JSON and
+takes the dashboard's own query parameters, so the query string of any
+dashboard URL works as is. A key reads every site its owner can open, is shown
+once when it is created, and is stored only as a hash.
 Errors are JSON too: `{"error": "..."}` with a 400, 401 or 404.
 
 ## Development

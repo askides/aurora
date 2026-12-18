@@ -139,7 +139,11 @@ export default function SignIn({ loaderData, actionData }: Route.ComponentProps)
         <p className="text-sm text-muted-foreground">
           Don&apos;t have an account?{" "}
           <Link
-            to="/signup"
+            to={
+              loaderData.redirectTo.startsWith("/invite/")
+                ? `/signup?${new URLSearchParams({ redirectTo: loaderData.redirectTo })}`
+                : "/signup"
+            }
             className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
           >
             Create one
