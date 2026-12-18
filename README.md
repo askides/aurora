@@ -154,11 +154,12 @@ enforced by oxlint: `shared` may not import from `modules` or `shell`.
 ## Contributing
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/) with
-all-lowercase subjects, enforced by a commit-msg hook and again in CI:
+a required scope and an all-lowercase message, enforced by a commit-msg hook and
+again in CI:
 
 ```
 feat(analytics): add the campaign breakdown panel
-fix: reject null props on the collect route
+fix(ingest): reject null props on the collect route
 ```
 
 Releases are automated.
