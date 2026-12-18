@@ -14,7 +14,11 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "db:seed": "tsx --env-file-if-exists=.env app/db/seed.ts"
+    "db:seed": "tsx --env-file-if-exists=.env app/db/seed.ts",
+    "loadtest:seed": "tsx --env-file-if-exists=.env loadtest/seed.ts",
+    "loadtest:queries": "tsx --env-file-if-exists=.env loadtest/queries.ts",
+    "loadtest:http": "tsx --env-file-if-exists=.env loadtest/http.ts",
+    "loadtest:check": "tsx --env-file-if-exists=.env loadtest/check.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
