@@ -54,8 +54,22 @@ describe("resolveFilters", () => {
     expect(filters.tz).toBe("UTC");
   });
 
-  it("falls back to the default range for an unknown range key", () => {
-    expect(resolveFilters(url("?range=LAST_CENTURY")).range).toBe("LAST_24_HOURS");
+  it("reads a range by its short name", () => {
+    expect(resolveFilters(url("?range=24h")).range).toBe("LAST_24_HOURS");
+    expect(resolveFilters(url("?range=7d")).range).toBe("LAST_7_DAYS");
+    expect(resolveFilters(url("?range=30d")).range).toBe("LAST_30_DAYS");
+  });
+
+  it("uses the default range when the parameter is empty", () => {
+    expect(resolveFilters(url("?range=")).range).toBe("LAST_24_HOURS");
+  });
+
+  it("refuses a range it does not know", async () => {
+    const rejection = rejectionOf("?range=LAST_CENTURY");
+
+    expect(rejection).toBeInstanceOf(Response);
+    expect((rejection as Response).status).toBe(400);
+    expect(await (rejection as Response).text()).toBe("range must be 24h, 7d or 30d");
   });
 
   it("uses a day bucket for the multi-day ranges", () => {
