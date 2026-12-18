@@ -551,6 +551,70 @@ export async function getWebsiteCustomEvents(
   });
 }
 
+/** How many property keys the dashboard lists, busiest first. */
+const PROPERTY_KEYS_LIMIT = 8;
+
+export type PropertyRow = { key: string; value: string; count: number; unique: number };
+
+/**
+ * The props custom events carried, as key, value and how many events reported
+ * that pair.
+ *
+ * Read with `jsonb_each_text` over the window's custom events, which the
+ * `(website_id, type, created_at)` index already narrows to; props are bounded
+ * to 24 scalar keys at ingest, so the expansion is at most 24 rows per event.
+ * Grouped by (key, value, visitor) first and counted after, for the same reason
+ * getWebsiteBreakdown is: a `count(DISTINCT …)` would switch the aggregate off
+ * hashing.
+ *
+ * Cut in SQL to the busiest keys and the top values of each, so a key holding
+ * an order id cannot serialise a row per order into the document.
+ */
+export async function getWebsiteEventProperties(
+  wid: string,
+  filters: DateFilters = {},
+): Promise<PropertyRow[]> {
+  const result = await db.execute<PropertyRow>(sql`
+    with pairs as (
+      select kv.key as key, kv.value as value, ${events.visitor_id} as visitor, count(*) as n
+      from ${events}, jsonb_each_text(${events.props}) as kv
+      where ${scopedTo(wid, "event", filters)}
+        and ${events.props} is not null
+      group by 1, 2, 3
+    ),
+    totals as (
+      select key, value, sum(n)::int as count, count(*)::int as "unique"
+      from pairs
+      group by 1, 2
+    ),
+    keys as (
+      select key from totals
+      group by 1
+      order by sum(count) desc, 1 asc
+      limit ${PROPERTY_KEYS_LIMIT}
+    ),
+    ranked as (
+      select totals.*, row_number() over (
+        partition by totals.key order by totals.count desc, totals.value asc
+      ) as rank
+      from totals join keys using (key)
+    )
+    select key, value, count, "unique"
+    from ranked
+    where rank <= ${BREAKDOWN_LIMIT}
+    order by key asc, count desc, value asc
+  `);
+
+  return result.rows.map((row) => {
+    return {
+      key: row.key,
+      value: row.value,
+      count: Number(row.count),
+      unique: Number(row.unique),
+    };
+  });
+}
+
 /**
  * The five headline figures in one pass.
  *

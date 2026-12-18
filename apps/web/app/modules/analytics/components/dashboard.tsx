@@ -21,7 +21,13 @@ import {
 } from "../filters";
 import type { RangeSelection } from "../range";
 import { bucketsWithin, canonicalTimeZone, isValidTimeZone } from "../timezone";
-import type { Breakdowns, CustomEventRow, Statistics, TimeseriesPoint } from "../types";
+import type {
+  Breakdowns,
+  CustomEventRow,
+  PropertyBreakdown,
+  Statistics,
+  TimeseriesPoint,
+} from "../types";
 import { BreakdownPanel, type OnFilter } from "./breakdown-panel";
 import { FilterBar } from "./filter-bar";
 import { GoalsPanel } from "./goals-panel";
@@ -57,6 +63,7 @@ export type DashboardData = {
   series: TimeseriesPoint[];
   breakdowns: Breakdowns;
   events: CustomEventRow[];
+  properties: PropertyBreakdown[];
 };
 
 /** A window with no sessions has no bounce rate, not a rate of zero over zero. */
@@ -93,6 +100,10 @@ const BOUNCE_HINT =
 
 const SOURCES_HINT =
   "Where visits came from, counted once each at the pageview that started them — acquisition is a fact about an arrival, not about every page read afterwards. Channel buckets the same arrivals five ways: campaign whenever the link carried utm parameters, then search, social and referral by the referring host, and direct when there was no referrer to read. 'No referrer' on the Referrers tab is that same last group plus any campaign link that arrived without one, which is why the two tabs do not add up the same way. Read Direct as 'no referrer was readable', not as 'typed the address'. A visit also starts fresh after half an hour of inactivity and again at midnight UTC, and someone who then carries on through a link inside the site opens one whose referrer is the site's own previous page — which is discarded as a self-referral. The half-hour restart keeps whatever acquired the visit it continues instead of becoming Direct, so that source is counted twice for the one visit. The midnight restart cannot: the identifier a visit is tracked by rotates then, so there is nothing left to carry it from, and those land in Direct and in 'No referrer' alongside the real arrivals. One consequence to read the Sessions column with: it counts visits that *started* inside this range, while the Sessions tile counts every visit that was active in it — so a visit already running when the range opened is counted by the tile and listed nowhere here, and these rows will always total slightly less than it. " +
+  BAR_BASIS_HINT;
+
+const PROPERTIES_HINT =
+  'The props your goals were reported with, as in aurora("purchase", { props: { plan: "pro" } }). One tab per property, busiest first; each row is a value and how many events carried it, across every goal that used that property. ' +
   BAR_BASIS_HINT;
 
 const PAGES_HINT =
@@ -473,6 +484,26 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
           <div className="lg:col-span-2">
             <GoalsPanel rows={data.events} />
           </div>
+          {/* Full width like the goals, and only once some event carried a
+              prop: a card that can only ever say "none" is noise on sites that
+              never pass any. One tab per key, values counted in events. */}
+          {data.properties.length > 0 && (
+            <div className="lg:col-span-2">
+              <BreakdownPanel
+                title="Properties"
+                hint={PROPERTIES_HINT}
+                tabs={data.properties.map(({ key, ...breakdown }) => {
+                  return {
+                    value: `prop-${key}`,
+                    label: key,
+                    column: "Value",
+                    kind: "property",
+                    ...breakdown,
+                  };
+                })}
+              />
+            </div>
+          )}
         </div>
       </div>
     </div>

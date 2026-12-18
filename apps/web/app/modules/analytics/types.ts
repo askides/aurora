@@ -22,7 +22,7 @@
  * call site, because a panel whose header and scope are set in two places is a
  * panel that can be mislabelled — which is the defect this exists to remove.
  */
-export type BreakdownUnit = "views" | "sessions";
+export type BreakdownUnit = "views" | "sessions" | "events";
 
 export type BreakdownRow = {
   element: string;
@@ -150,3 +150,9 @@ export type Website = {
   created_at: Date;
   updated_at: Date;
 };
+
+/**
+ * One custom-event property and how often each of its values was reported.
+ * Counted in events, since a property is a fact about the event that carried it.
+ */
+export type PropertyBreakdown = { key: string } & Breakdown<"events">;

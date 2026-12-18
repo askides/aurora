@@ -4,6 +4,7 @@ import {
   BREAKDOWN_DIMENSIONS,
   getWebsiteBreakdown,
   getWebsiteCustomEvents,
+  getWebsiteEventProperties,
   getWebsiteExitPages,
   getWebsiteStatistics,
   getWebsiteViewsTimeSeries,
@@ -15,6 +16,7 @@ import type {
   BreakdownRow,
   Breakdowns,
   BreakdownUnit,
+  PropertyBreakdown,
   Statistics,
   TimeseriesPoint,
 } from "./types";
@@ -25,6 +27,7 @@ export type {
   Breakdowns,
   BreakdownUnit,
   CustomEventRow,
+  PropertyBreakdown,
   EventRevenue,
   Statistics,
   TimeseriesPoint,
@@ -127,4 +130,31 @@ export function statistics(wid: string, filters: Window): Promise<Statistics> {
 
 export function customEvents(wid: string, filters: Window): Promise<CustomEventRow[]> {
   return getWebsiteCustomEvents(wid, filters);
+}
+
+function eventsCarrying(panel: PropertyBreakdown) {
+  return panel.rows.reduce((sum, row) => {
+    return sum + row.count;
+  }, 0);
+}
+
+/**
+ * The custom-event properties as one panel per key, keys ordered by how many
+ * events carried them, values by count. The query has already cut both.
+ */
+export async function eventProperties(wid: string, filters: Window): Promise<PropertyBreakdown[]> {
+  const rows = await getWebsiteEventProperties(wid, filters);
+  const byKey = new Map<string, PropertyBreakdown>();
+
+  for (const row of rows) {
+    const panel = byKey.get(row.key) ?? { key: row.key, unit: "events", rows: [] };
+
+    panel.rows.push({ element: row.value, count: row.count, unique: row.unique });
+    byKey.set(row.key, panel);
+  }
+
+  // oxlint-disable-next-line unicorn/no-array-sort
+  return [...byKey.values()].sort((a, b) => {
+    return eventsCarrying(b) - eventsCarrying(a) || a.key.localeCompare(b.key);
+  });
 }
