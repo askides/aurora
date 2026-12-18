@@ -1,4 +1,5 @@
 import localeCodes from "locale-codes";
+import type { ChartMetric } from "./chart";
 import type { DimensionFilter } from "./filters";
 import {
   BREAKDOWN_DIMENSIONS,
@@ -50,7 +51,7 @@ type Window = { start: number; end: number; dimensions?: DimensionFilter[] };
  */
 export async function timeseries(
   wid: string,
-  filters: Window & { unit: string; tz: string },
+  filters: Window & { unit: string; tz: string; metric?: ChartMetric },
 ): Promise<TimeseriesPoint[]> {
   const rows = await getWebsiteViewsTimeSeries(wid, filters);
 
@@ -156,5 +157,19 @@ export async function eventProperties(wid: string, filters: Window): Promise<Pro
   // oxlint-disable-next-line unicorn/no-array-sort
   return [...byKey.values()].sort((a, b) => {
     return eventsCarrying(b) - eventsCarrying(a) || a.key.localeCompare(b.key);
+  });
+}
+
+/**
+ * The previous window's counts laid over this one's buckets, by position.
+ *
+ * Both windows are the same length (see previousWindow in loader.server.ts),
+ * so they pad to the same number of buckets except across a DST change, where
+ * the hourly series can differ by one: the overlay then simply stops a bucket
+ * early or late rather than shifting every point.
+ */
+export function withPrevious(current: TimeseriesPoint[], previous: TimeseriesPoint[]) {
+  return current.map((point, index) => {
+    return { ...point, previous: previous[index]?.count ?? 0 };
   });
 }

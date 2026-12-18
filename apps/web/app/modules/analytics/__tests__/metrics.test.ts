@@ -832,3 +832,22 @@ describe("event properties", () => {
     ]);
   });
 });
+
+describe("chart metric", () => {
+  it("counts pageviews by default, and distinct ids for visitors and sessions", async () => {
+    const texts: string[] = [];
+
+    for (const metric of [undefined, "visitors", "sessions"] as const) {
+      const { text } = await statementFor(() => {
+        return metrics.timeseries("wid", { ...window, unit: "day", tz: "UTC", metric });
+      });
+
+      texts.push(text);
+      statements.length = 0;
+    }
+
+    expect(texts[0]).toContain("count(*)::int as count");
+    expect(texts[1]).toContain(`count(DISTINCT "events"."visitor_id")::int as count`);
+    expect(texts[2]).toContain(`count(DISTINCT "events"."session_id")::int as count`);
+  });
+});

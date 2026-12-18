@@ -1,7 +1,8 @@
-import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { and, eq, gte, lt, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { events, type EventType } from "~/db/schema";
 import { db } from "~/shared/lib/db.server";
+import type { ChartMetric } from "./chart";
 import { FILTER_SCOPES, type DimensionFilter, type FilterKey } from "./filters";
 import { assertTimeseriesUnit, isValidTimeZone } from "./timezone";
 import type { Breakdown, Breakdowns, Statistics, TimeseriesRow } from "./types";
@@ -715,6 +716,19 @@ function bucketAt(value: string | Date): Date {
 }
 
 /**
+ * What one bucket of the chart counts. Visitors and sessions are distinct
+ * counts per bucket, so a visit spanning two buckets is in both, which is what
+ * "active in this hour" means. Pageviews stay a plain `count(*)`: the default
+ * chart keeps the hashable aggregate, and only a chart someone switched pays for
+ * the ordered one.
+ */
+const SERIES_COUNTS: Record<ChartMetric, SQL> = {
+  pageviews: sql`count(*)`,
+  visitors: sql`count(DISTINCT ${events.visitor_id})`,
+  sessions: sql`count(DISTINCT ${events.session_id})`,
+};
+
+/**
  * Bucketed pageview counts, already padded.
  *
  * The empty buckets used to be generated in JS from a single zone offset
@@ -740,8 +754,15 @@ function bucketAt(value: string | Date): Date {
  */
 export async function getWebsiteViewsTimeSeries(
   wid: string,
-  filters: DateFilters & { start: number; end: number; unit: string; tz: string },
+  filters: DateFilters & {
+    start: number;
+    end: number;
+    unit: string;
+    tz: string;
+    metric?: ChartMetric;
+  },
 ): Promise<TimeseriesRow[]> {
+  const count = SERIES_COUNTS[filters.metric ?? "pageviews"];
   const unit = assertTimeseriesUnit(filters.unit);
   const tz = assertZoneName(filters.tz);
 
@@ -752,7 +773,7 @@ export async function getWebsiteViewsTimeSeries(
     with counts as (
       select
         date_trunc(${unit}, ${events.created_at} AT TIME ZONE ${tz}) as ts,
-        count(*)::int as count
+        ${count}::int as count
       from ${events}
       where ${scopedTo(wid, "pageview", filters)}
       group by 1

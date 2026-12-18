@@ -12,6 +12,7 @@ import {
   trend,
 } from "~/shared/lib/format";
 import { cn } from "~/shared/lib/utils";
+import type { ChartMetric } from "../chart";
 import {
   addFilter,
   clearFilters,
@@ -58,6 +59,8 @@ export type DashboardData = {
   tz: string;
   /** The dimension filters every figure below was computed under. */
   filters: DimensionFilter[];
+  metric: ChartMetric;
+  compare: boolean;
   stats: Statistics;
   previousStats: Statistics;
   series: TimeseriesPoint[];
@@ -210,6 +213,32 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
     );
   };
 
+  const onMetricChange = (metric: ChartMetric) => {
+    setSearchParams(
+      (prev) => {
+        prev.set("metric", metric);
+
+        return prev;
+      },
+      { preventScrollReset: true },
+    );
+  };
+
+  const onCompareChange = (compare: boolean) => {
+    setSearchParams(
+      (prev) => {
+        if (compare) {
+          prev.set("compare", "previous");
+        } else {
+          prev.delete("compare");
+        }
+
+        return prev;
+      },
+      { preventScrollReset: true },
+    );
+  };
+
   const onClearFilters = () => {
     setSearchParams(
       (prev) => {
@@ -296,7 +325,14 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
           />
         </div>
 
-        <TimeseriesChart data={series} unit={data.unit} />
+        <TimeseriesChart
+          data={series}
+          unit={data.unit}
+          metric={data.metric}
+          compare={data.compare}
+          onMetricChange={onMetricChange}
+          onCompareChange={onCompareChange}
+        />
 
         <div className="grid gap-4 lg:grid-cols-2">
           {/* Top pages count views; entry and exit pages count visits, once
