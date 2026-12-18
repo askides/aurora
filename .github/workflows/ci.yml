@@ -118,6 +118,60 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  # The browser suite: the production build on a real Postgres, driven through
+  # Chromium, with the built tracker reporting from a stand-in customer site.
+  # It covers what the unit suites cannot see from either side of a seam, from
+  # signing up to a beacon landing on the dashboard. See apps/web/e2e/README.md.
+  e2e:
+    name: End-to-end
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+
+    env:
+      # The suite creates and migrates its own `aurora_e2e` database beside
+      # this one, and never writes to this one.
+      DATABASE_URL: postgres://root:password@localhost:5432/aurora
+
+    services:
+      postgres:
+        # Same pin as the web job, for the reason given there.
+        image: postgres:16.13
+        env:
+          POSTGRES_DB: aurora
+          POSTGRES_USER: root
+          POSTGRES_PASSWORD: password
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: pnpm test:e2e
+
+      # The HTML report holds a trace of every failed test: the page at each
+      # step, its network and its console.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 14
+
   # The browser script. The web job above runs in apps/web only, so without
   # this the tracker's own suite and its stricter tsconfig never ran in CI.
   tracker:
@@ -177,7 +231,7 @@ jobs:
   images:
     name: Images
     if: github.event_name == 'push'
-    needs: [lint, web, tracker]
+    needs: [lint, web, tracker, e2e]
     uses: ./.github/workflows/publish-images.yml
 
     permissions:
