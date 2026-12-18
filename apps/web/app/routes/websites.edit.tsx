@@ -4,6 +4,14 @@ import { Form, Link, redirect, useNavigation } from "react-router";
 import { toast } from "sonner";
 import { requireUser } from "~/modules/auth/session.server";
 import { requireWebsiteOwner } from "~/modules/auth/website-access.server";
+import { FunnelsCard } from "~/modules/funnels/components/funnels-card";
+import {
+  createFunnel,
+  deleteFunnel,
+  getFunnels,
+  MAX_FUNNELS,
+} from "~/modules/funnels/queries.server";
+import { parseSteps, stepsProblem } from "~/modules/funnels/steps";
 import { entriesOf, invalidIps } from "~/modules/ingest/exclusions.server";
 import { WebsiteForm, websiteSchema } from "~/modules/websites/components/website-form";
 import { deleteWebsite, updateWebsite } from "~/modules/websites/queries.server";
@@ -43,6 +51,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   return {
     website,
+    funnels: await getFunnels(website.id),
+    maxFunnels: MAX_FUNNELS,
     shareLink: `${origin}/websites/${website.id}/s/analytics`,
     snippet: `<script async defer src="${origin}/tracker.js" aurora-id="${website.id}"></script>`,
   };
@@ -61,6 +71,33 @@ export async function action({ request, params }: Route.ActionArgs) {
     await deleteWebsite(params.id);
 
     return redirect("/");
+  }
+
+  if (formData.get("intent") === "create-funnel") {
+    const name = String(formData.get("funnel_name") ?? "")
+      .trim()
+      .slice(0, 100);
+
+    const steps = parseSteps(String(formData.get("funnel_steps") ?? ""));
+    const problem = name ? stepsProblem(steps) : "A funnel needs a name.";
+
+    if (problem) {
+      return { error: problem };
+    }
+
+    if ((await getFunnels(params.id)).length >= MAX_FUNNELS) {
+      return { error: `A site can have at most ${MAX_FUNNELS} funnels.` };
+    }
+
+    await createFunnel(params.id, name, steps);
+
+    return { ok: true };
+  }
+
+  if (formData.get("intent") === "delete-funnel") {
+    await deleteFunnel(params.id, String(formData.get("funnel") ?? ""));
+
+    return { ok: true };
   }
 
   const parsed = websiteSchema.safeParse({
@@ -92,7 +129,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function EditWebsite({ loaderData, actionData }: Route.ComponentProps) {
-  const { website, shareLink, snippet } = loaderData;
+  const { website, funnels, maxFunnels, shareLink, snippet } = loaderData;
   const navigation = useNavigation();
   const isDeleting = navigation.formData?.get("intent") === "delete";
 
@@ -123,6 +160,8 @@ export default function EditWebsite({ loaderData, actionData }: Route.ComponentP
         shareLink={shareLink}
         snippet={snippet}
       />
+
+      <FunnelsCard funnels={funnels} max={maxFunnels} />
 
       {/* Card's default ring is swapped for a destructive border, not stacked with it. */}
       <Card className="border border-destructive/40 ring-0">

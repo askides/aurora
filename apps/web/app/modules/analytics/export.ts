@@ -106,5 +106,21 @@ export function dashboardCsv(data: DashboardPayload) {
     }
   }
 
+  for (const funnel of data.funnels) {
+    funnel.steps.forEach((step, index) => {
+      const count = funnel.counts[index];
+
+      rows.push(
+        line([
+          `funnel:${funnel.name}`,
+          `${index + 1}. ${step.value}`,
+          count?.sessions ?? 0,
+          "sessions",
+          count?.visitors ?? 0,
+        ]),
+      );
+    });
+  }
+
   return `${rows.join("\r\n")}\r\n`;
 }

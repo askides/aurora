@@ -36,6 +36,13 @@
       "when": 1797623688817,
       "tag": "0004_worthless_black_tom",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797623856004,
+      "tag": "0005_mighty_thundra",
+      "breakpoints": true
     }
   ]
 }

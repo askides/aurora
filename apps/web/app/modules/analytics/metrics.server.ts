@@ -1,10 +1,12 @@
 import localeCodes from "locale-codes";
+import { getFunnels } from "~/modules/funnels/queries.server";
 import type { ChartMetric } from "./chart";
 import type { DimensionFilter } from "./filters";
 import {
   BREAKDOWN_DIMENSIONS,
   getWebsiteBreakdown,
   getWebsiteCustomEvents,
+  getFunnelCounts,
   getWebsiteEventProperties,
   getWebsiteExitPages,
   getWebsiteStatistics,
@@ -17,6 +19,7 @@ import type {
   BreakdownRow,
   Breakdowns,
   BreakdownUnit,
+  FunnelReport,
   PropertyBreakdown,
   Statistics,
   TimeseriesPoint,
@@ -172,4 +175,20 @@ export function withPrevious(current: TimeseriesPoint[], previous: TimeseriesPoi
   return current.map((point, index) => {
     return { ...point, previous: previous[index]?.count ?? 0 };
   });
+}
+
+/** Every funnel the site has defined, each counted over the window. */
+export async function funnels(wid: string, filters: Window): Promise<FunnelReport[]> {
+  const defined = await getFunnels(wid);
+
+  return Promise.all(
+    defined.map(async (funnel) => {
+      return {
+        id: funnel.id,
+        name: funnel.name,
+        steps: funnel.steps,
+        counts: await getFunnelCounts(wid, funnel.steps, filters),
+      };
+    }),
+  );
 }
