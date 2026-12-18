@@ -144,9 +144,15 @@ const referrer = (value: string) => {
   });
 };
 
-const load = async (attributes: { id?: string | null; src?: string | null } = {}) => {
-  const { id = "wid_test", src = SRC } = attributes;
+const load = async (
+  attributes: { id?: string | null; src?: string | null; extra?: Record<string, string> } = {},
+) => {
+  const { id = "wid_test", src = SRC, extra = {} } = attributes;
   const script = document.createElement("script");
+
+  for (const [name, value] of Object.entries(extra)) {
+    script.setAttribute(name, value);
+  }
 
   if (id !== null) {
     script.setAttribute("aurora-id", id);
@@ -2340,5 +2346,91 @@ describe("hostile pages", () => {
         configurable: true,
       });
     }
+  });
+});
+
+/** Clicks a link without letting jsdom try to navigate. */
+const click = (href: string, init: MouseEventInit = {}, type = "click") => {
+  const link = document.createElement("a");
+
+  link.setAttribute("href", href);
+  document.body.append(link);
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+  });
+  link.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }));
+  link.remove();
+};
+
+describe("automatic events", () => {
+  const events = () => {
+    return pageviews().filter((beacon) => {
+      return beacon.body.type === "event";
+    });
+  };
+
+  it("reports nothing it was not asked for", async () => {
+    await load();
+    click("https://elsewhere.example/page");
+    click("/files/report.pdf");
+
+    expect(events()).toEqual([]);
+  });
+
+  it("reports a click on a link to another site, without its query", async () => {
+    await load({ extra: { "aurora-outbound": "" } });
+    click("https://elsewhere.example/page?token=secret#top");
+    click("/pricing");
+
+    expect(events()).toHaveLength(1);
+    expect(events()[0]?.body).toMatchObject({
+      name: "Outbound link",
+      props: { url: "https://elsewhere.example/page" },
+    });
+  });
+
+  it("reads a middle click as following the link too", async () => {
+    await load({ extra: { "aurora-outbound": "" } });
+    click("https://elsewhere.example/", { button: 1 }, "auxclick");
+    click("https://elsewhere.example/", { button: 2 }, "auxclick");
+
+    expect(events()).toHaveLength(1);
+  });
+
+  it("reports file downloads, with any extensions the tag adds", async () => {
+    await load({ extra: { "aurora-downloads": "sketch, .fig" } });
+    click("/files/report.PDF");
+    click("/designs/app.fig");
+    click("/about");
+
+    expect(
+      events().map((beacon) => {
+        return beacon.body.props;
+      }),
+    ).toEqual([
+      { url: `${location.origin}/files/report.PDF` },
+      { url: `${location.origin}/designs/app.fig` },
+    ]);
+  });
+
+  it("reports a form being submitted, by its name", async () => {
+    await load({ extra: { "aurora-forms": "" } });
+
+    const form = document.createElement("form");
+
+    form.id = "newsletter";
+    document.body.append(form);
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    form.remove();
+
+    expect(events()[0]?.body).toMatchObject({ name: "Form submit", props: { form: "newsletter" } });
+  });
+
+  it("reports one 404 from the not-found page's tag", async () => {
+    at("/missing");
+    await load({ extra: { "aurora-404": "" } });
+
+    expect(events()).toHaveLength(1);
+    expect(events()[0]?.body).toMatchObject({ name: "404", path: "/missing" });
   });
 });
