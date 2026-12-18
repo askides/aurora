@@ -6,7 +6,8 @@ import { loadDashboard } from "~/modules/analytics/loader.server";
 import { savedAction } from "~/modules/analytics/saved-actions.server";
 import { getSegments } from "~/modules/analytics/saved.server";
 import { requireUser } from "~/modules/auth/session.server";
-import { requireWebsiteOwner } from "~/modules/auth/website-access.server";
+import { requireWebsiteRole } from "~/modules/auth/website-access.server";
+import { canAct } from "~/modules/teams/roles";
 import {
   Page,
   PageActions,
@@ -24,22 +25,22 @@ export const meta = () => {
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const user = await requireUser(request);
-  const website = await requireWebsiteOwner(user.id, params.id);
+  const { website, role } = await requireWebsiteRole(user.id, params.id, "viewer");
 
-  // The ownership check already loaded the row, so naming the site in the
-  // header costs nothing extra.
+  // The access check already loaded the row, so naming the site in the header
+  // costs nothing extra.
   const [dashboard, segments] = await Promise.all([
     loadDashboard(params.id, new URL(request.url)),
     getSegments(website.id),
   ]);
 
-  return { ...dashboard, website, segments };
+  return { ...dashboard, website, segments, canEdit: canAct(role, "admin") };
 }
 
 /** Segments and annotations, saved from the dashboard by their own fetchers. */
 export async function action({ request, params }: Route.ActionArgs) {
   const user = await requireUser(request);
-  const website = await requireWebsiteOwner(user.id, params.id);
+  const { website } = await requireWebsiteRole(user.id, params.id, "admin");
   const result = await savedAction(website.id, await request.formData());
 
   if (!result) {
@@ -95,10 +96,12 @@ export default function Analytics({ loaderData }: Route.ComponentProps) {
         </PageHeading>
 
         <PageActions>
-          <Button variant="outline" render={<Link to={`/websites/${website.id}/edit`} />}>
-            <Settings2Icon />
-            Settings
-          </Button>
+          {loaderData.canEdit && (
+            <Button variant="outline" render={<Link to={`/websites/${website.id}/edit`} />}>
+              <Settings2Icon />
+              Settings
+            </Button>
+          )}
 
           {website.is_public && (
             <Button variant="outline" onClick={copyPublicLink}>
@@ -113,6 +116,7 @@ export default function Analytics({ loaderData }: Route.ComponentProps) {
         data={loaderData}
         exportPath={`/websites/${website.id}/export.csv`}
         segments={loaderData.segments}
+        editable={loaderData.canEdit}
       />
     </Page>
   );

@@ -49,6 +49,8 @@ export type SidebarWebsite = {
   id: string;
   name: string;
   url: string;
+  /** Settings are shown only to the owner and admins. */
+  role?: "owner" | "admin" | "viewer";
 };
 
 /**
@@ -144,17 +146,19 @@ function WebsiteItem({
             </SidebarMenuSubButton>
           </SidebarMenuSubItem>
 
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton
-              size="sm"
-              isActive={pathname === settings}
-              className={SUB_ITEM}
-              render={<Link to={settings} />}
-            >
-              <Settings2 />
-              <span>Settings</span>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
+          {website.role !== "viewer" && (
+            <SidebarMenuSubItem>
+              <SidebarMenuSubButton
+                size="sm"
+                isActive={pathname === settings}
+                className={SUB_ITEM}
+                render={<Link to={settings} />}
+              >
+                <Settings2 />
+                <span>Settings</span>
+              </SidebarMenuSubButton>
+            </SidebarMenuSubItem>
+          )}
         </SidebarMenuSub>
       )}
     </SidebarMenuItem>

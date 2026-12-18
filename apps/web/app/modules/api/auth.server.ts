@@ -1,3 +1,4 @@
+import { roleOn } from "~/modules/teams/queries.server";
 import { getWebsite } from "~/modules/websites/queries.server";
 import { userForKey } from "./keys.server";
 
@@ -20,13 +21,13 @@ export async function requireApiUser(request: Request) {
 }
 
 /**
- * A site the key's owner owns. 404 for a site that exists but is someone
- * else's too, so a key cannot be used to discover other people's site ids.
+ * A site the key's owner owns or is a member of. 404 for a site that exists
+ * but is not theirs too, so a key cannot be used to discover site ids.
  */
 export async function requireApiWebsite(uid: string, wid: string | undefined) {
   const website = wid ? await getWebsite(wid) : null;
 
-  if (!website || website.user_id !== uid) {
+  if (!website || !(await roleOn(uid, website))) {
     throw apiError(404, "No such site.");
   }
 

@@ -57,6 +57,13 @@
       "when": 1797624288177,
       "tag": "0007_left_imperial_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797624498293,
+      "tag": "0008_sudden_flatman",
+      "breakpoints": true
     }
   ]
 }
