@@ -53,7 +53,16 @@ export type Breakdown<Unit extends BreakdownUnit = BreakdownUnit> = {
   rows: BreakdownRow[];
 };
 
-export type TimeseriesPoint = { timeseries: string; count: number };
+export type TimeseriesPoint = {
+  timeseries: string;
+  count: number;
+  /**
+   * The same bucket of the previous window, by position: the nth bucket of
+   * this window against the nth of the one before it. Present only when the
+   * chart was asked to compare.
+   */
+  previous?: number;
+};
 
 /** One bucket as returned by Postgres, before gaps are padded. */
 export type TimeseriesRow = { ts: Date; count: number };
