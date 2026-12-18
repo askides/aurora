@@ -295,7 +295,8 @@ export function AnalyticsDashboard({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between gap-2">
+      {/* Wraps: on a phone the two groups do not fit on one line. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <RangePicker
           range={data.range}
           from={data.from}
@@ -304,7 +305,7 @@ export function AnalyticsDashboard({
           onChange={onRangeChange}
         />
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {segments && (
             <SegmentsMenu segments={segments} filters={data.filters} editable={editable} />
           )}
@@ -337,7 +338,7 @@ export function AnalyticsDashboard({
         aria-busy={pending}
         className={cn("flex flex-col gap-5 transition-opacity", pending && "opacity-60")}
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
           <StatCard
             label="Pageviews"
             value={formatCompactNumber(stats.visits)}
