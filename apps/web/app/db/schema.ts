@@ -355,6 +355,56 @@ export type FunnelStepRow = { kind: "page" | "event"; value: string };
 
 export type Funnel = typeof funnels.$inferSelect;
 
+/**
+ * A saved set of dashboard filters. `query` is the filters as the URL carries
+ * them (`country=IT&channel=search`), so applying a segment is a navigation
+ * and parseFilters stays the one place that reads them.
+ */
+export const segments = pgTable(
+  "segments",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    name: text("name").notNull(),
+    query: text("query").notNull(),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [index("segments_website_id_idx").on(t.website_id)];
+  },
+);
+
+/** A note pinned to a moment on the chart: a launch, a migration, an outage. */
+export const annotations = pgTable(
+  "annotations",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    at: timestamp("at", { withTimezone: true, precision: 3 }).notNull(),
+    note: text("note").notNull(),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [index("annotations_website_id_at_idx").on(t.website_id, t.at)];
+  },
+);
+
 export const usersRelations = relations(users, ({ many }) => {
   return {
     websites: many(websites),

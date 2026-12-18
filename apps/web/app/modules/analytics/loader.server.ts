@@ -6,6 +6,7 @@ import * as metrics from "./metrics.server";
 // rule the statement enforces are one function and cannot drift apart.
 import { isZoneName } from "./queries.server";
 import { CUSTOM_RANGE, DEFAULT_RANGE, isRangeKey, RANGES } from "./range";
+import { getAnnotations } from "./saved.server";
 import { startOfZonedDay, zonedCalendarDay } from "./timezone";
 
 const DAY_MS = 86_400_000;
@@ -283,8 +284,8 @@ export async function loadDashboard(wid: string, url: URL) {
   const { dimensions } = filters;
   const window = { start: filters.from, end: filters.to, dimensions };
 
-  const [stats, previousStats, series, breakdowns, events, properties, funnels] = await Promise.all(
-    [
+  const [stats, previousStats, series, breakdowns, events, properties, funnels, notes] =
+    await Promise.all([
       metrics.statistics(wid, window),
       metrics.statistics(wid, { ...filters.previous, dimensions }),
       chartSeries(wid, filters),
@@ -292,8 +293,8 @@ export async function loadDashboard(wid: string, url: URL) {
       metrics.customEvents(wid, window),
       metrics.eventProperties(wid, window),
       metrics.funnels(wid, window),
-    ],
-  );
+      getAnnotations(wid, window),
+    ]);
 
   return {
     range: filters.range,
@@ -311,6 +312,9 @@ export async function loadDashboard(wid: string, url: URL) {
     events,
     properties,
     funnels,
+    annotations: notes.map((note) => {
+      return { id: note.id, at: note.at.getTime(), note: note.note };
+    }),
   };
 }
 
