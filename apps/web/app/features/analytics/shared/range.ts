@@ -41,6 +41,37 @@ export function isRangeKey(value: string | null): value is RangeKey {
 /** A preset by name, or a window pinned to two instants. */
 export type RangeSelection = { range: RangeKey } | { from: number; to: number };
 
+const DAY_PARAM = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * A `?from=` or `?to=` written as a calendar day, `2026-03-01`, as the
+ * local-field `Date` the zone helpers speak, or null when it is not a real day.
+ */
+export function dayOfParam(value: string | null): Date | null {
+  const match = value === null ? null : DAY_PARAM.exec(value);
+
+  if (!match) {
+    return null;
+  }
+
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(year, month - 1, day);
+
+  // `new Date` rolls the 31st of a 30 day month over instead of refusing it.
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+    ? date
+    : null;
+}
+
+const pad = (value: number) => {
+  return String(value).padStart(2, "0");
+};
+
+/** A calendar day as the dashboard address writes it: `2026-03-01`. */
+export function dayParam(day: Date) {
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+}
+
 /**
  * The range a `?range=` value names: a key (`LAST_30_DAYS`) or its short form
  * (`30d`), which is what the readme's API example and most people type.
