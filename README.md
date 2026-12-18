@@ -11,9 +11,30 @@ Postgres database you control. The tracking script is about 3 KB over the wire.
 [![Release](https://img.shields.io/github/v/release/askides/aurora?style=flat-square)](https://github.com/askides/aurora/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](#license)
 
-![The Aurora dashboard: pageviews, daily visitors, sessions, bounce rate and
-average visit duration over a 30-day range, above a daily pageviews chart and
-the top pages and acquisition channels.](.github/assets/dashboard.png)
+![The Aurora dashboard: pageviews, daily visitors, sessions, bounce rate,
+average visit and scroll depth over 30 days, above a daily pageviews chart
+with two notes pinned to it.](.github/assets/dashboard.jpg)
+
+<table>
+  <tr>
+    <td width="50%"><img src=".github/assets/breakdowns.jpg" alt="Pages, sources, devices and countries panels"></td>
+    <td width="50%"><img src=".github/assets/goals.jpg" alt="Goals with revenue, and a signup funnel"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Breakdowns</b> · pages, sources, devices, countries</td>
+    <td align="center"><b>Goals and funnels</b> · custom events, revenue, steps</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src=".github/assets/filters.jpg" alt="The dashboard filtered by channel and country, in the light theme"></td>
+    <td width="50%"><img src=".github/assets/public.jpg" alt="A public, read-only dashboard"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Filters</b> · click any row to narrow the view</td>
+    <td align="center"><b>Public dashboards</b> · share or embed read-only</td>
+  </tr>
+</table>
+
+The screenshots use the sample data from `pnpm db:seed`.
 
 ## Why cookie-free matters
 
