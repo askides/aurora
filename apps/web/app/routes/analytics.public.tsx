@@ -1,7 +1,9 @@
 import { ArrowUpRightIcon } from "lucide-react";
+import { useEffect } from "react";
 import { AnalyticsDashboard } from "~/modules/analytics/components/dashboard";
 import { loadDashboard } from "~/modules/analytics/loader.server";
 import { requireWebsiteAccess } from "~/modules/auth/website-access.server";
+import { embedOptions } from "~/modules/websites/embed";
 import {
   Page,
   PageDescription,
@@ -9,6 +11,7 @@ import {
   PageHeading,
   PageTitle,
 } from "~/shared/components/page-header";
+import { cn } from "~/shared/lib/utils";
 import { PublicShell } from "~/shell/public-shell";
 import type { Route } from "./+types/analytics.public";
 
@@ -36,9 +39,11 @@ export const headers: Route.HeadersFunction = ({ parentHeaders }) => {
  */
 export async function loader({ request, params }: Route.LoaderArgs) {
   const website = await requireWebsiteAccess(request, params.id);
+  const url = new URL(request.url);
 
   return {
-    ...(await loadDashboard(params.id, new URL(request.url))),
+    ...(await loadDashboard(params.id, url)),
+    ...embedOptions(url.searchParams),
     // Only the two fields the header shows are serialised: the rest of the row
     // (owner id, flags, timestamps) has no business reaching an anonymous
     // viewer just because the site is shared.
@@ -51,8 +56,63 @@ function siteHref(url: string) {
   return /^https?:\/\//i.test(url) ? url : `https://${url}`;
 }
 
+/**
+ * Tells the page framing this one how tall it is, so the embed code can size
+ * its iframe to fit instead of scrolling inside it. Only in embed mode, and
+ * only to a parent that exists.
+ */
+function useReportHeight(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || window.parent === window) {
+      return;
+    }
+
+    const report = () => {
+      window.parent.postMessage(
+        { type: "aurora:height", height: document.documentElement.scrollHeight },
+        "*",
+      );
+    };
+
+    const observer = new ResizeObserver(report);
+
+    observer.observe(document.body);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [enabled]);
+}
+
 export default function PublicAnalytics({ loaderData, params }: Route.ComponentProps) {
-  const { website } = loaderData;
+  const { website, embed, transparent } = loaderData;
+
+  useReportHeight(embed);
+
+  if (embed) {
+    return (
+      <main
+        className={cn(
+          "flex flex-col gap-4 p-3 md:p-4",
+          transparent ? "bg-transparent" : "min-h-svh bg-background",
+        )}
+      >
+        <AnalyticsDashboard data={loaderData} exportPath={`/websites/${params.id}/export.csv`} />
+        <p className="text-xs text-muted-foreground">
+          {website.name} statistics by{" "}
+          <a
+            href="https://github.com/askides/aurora"
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4 hover:text-foreground"
+          >
+            Aurora
+          </a>
+          , cookie-free analytics.
+        </p>
+      </main>
+    );
+  }
 
   return (
     <PublicShell>

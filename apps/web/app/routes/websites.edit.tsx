@@ -20,6 +20,7 @@ import { teamAction } from "~/modules/teams/actions.server";
 import { MembersCard } from "~/modules/teams/components/members-card";
 import { getTeam } from "~/modules/teams/queries.server";
 import { WebsiteForm, websiteSchema } from "~/modules/websites/components/website-form";
+import { embedSnippet } from "~/modules/websites/embed";
 import { deleteWebsite, updateWebsite } from "~/modules/websites/queries.server";
 import {
   Page,
@@ -64,6 +65,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     funnels: await getFunnels(website.id),
     maxFunnels: MAX_FUNNELS,
     shareLink: `${origin}/websites/${website.id}/s/analytics`,
+    embed: embedSnippet(origin, website.id, website.name),
     snippet: `<script async defer src="${origin}/tracker.js" aurora-id="${website.id}"></script>`,
   };
 }
@@ -150,7 +152,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function EditWebsite({ loaderData, actionData }: Route.ComponentProps) {
-  const { website, role, selfId, team, imports, funnels, maxFunnels, shareLink, snippet } =
+  const { website, role, selfId, team, imports, funnels, maxFunnels, shareLink, snippet, embed } =
     loaderData;
 
   const navigation = useNavigation();
@@ -182,6 +184,7 @@ export default function EditWebsite({ loaderData, actionData }: Route.ComponentP
         error={actionData && "error" in actionData ? actionData.error : undefined}
         shareLink={shareLink}
         snippet={snippet}
+        embed={embed}
       />
 
       <FunnelsCard funnels={funnels} max={maxFunnels} />

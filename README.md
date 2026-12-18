@@ -141,6 +141,11 @@ creates an account to accept.
 Any site can be flagged public, which exposes its dashboard read-only at
 `/websites/:id/s/analytics` without a login.
 
+A public dashboard can also be embedded in another site: its settings give an
+iframe snippet that drops Aurora's header, follows `theme=light` or
+`theme=dark`, can take `background=transparent`, and grows to the dashboard's
+height.
+
 ## Stats API
 
 Create a key under Account, then send it as a bearer token:
