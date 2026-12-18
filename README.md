@@ -230,17 +230,18 @@ against `AURORA_TZDATA`; move them together or neither.
 
 ### Scripts
 
-| Command           | Description                       |
-| ----------------- | --------------------------------- |
-| `pnpm dev`        | Run the dashboard in development  |
-| `pnpm build`      | Build every workspace package     |
-| `pnpm test`       | Run the test suites               |
-| `pnpm typecheck`  | Typecheck every workspace package |
-| `pnpm lint`       | oxlint                            |
-| `pnpm format`     | oxfmt                             |
-| `pnpm db:migrate` | Apply migrations                  |
-| `pnpm db:seed`    | Seed sample data                  |
-| `pnpm db:studio`  | Open Drizzle Studio               |
+| Command           | Description                                           |
+| ----------------- | ----------------------------------------------------- |
+| `pnpm dev`        | Run the dashboard in development                      |
+| `pnpm build`      | Build every workspace package                         |
+| `pnpm test`       | Run the test suites                                   |
+| `pnpm test:e2e`   | Run the browser tests ([how](apps/web/e2e/README.md)) |
+| `pnpm typecheck`  | Typecheck every workspace package                     |
+| `pnpm lint`       | oxlint                                                |
+| `pnpm format`     | oxfmt                                                 |
+| `pnpm db:migrate` | Apply migrations                                      |
+| `pnpm db:seed`    | Seed sample data                                      |
+| `pnpm db:studio`  | Open Drizzle Studio                                   |
 
 ### Layout
 
@@ -263,7 +264,8 @@ enforced by oxlint: `shared` may not import from `modules` or `shell`.
 [Drizzle](https://orm.drizzle.team/) on PostgreSQL,
 [Tailwind CSS](https://tailwindcss.com/) with
 [shadcn/ui](https://ui.shadcn.com/), [Recharts](https://recharts.org/),
-[Vitest](https://vitest.dev/), and [oxlint/oxfmt](https://oxc.rs/).
+[Vitest](https://vitest.dev/), [Playwright](https://playwright.dev/), and
+[oxlint/oxfmt](https://oxc.rs/).
 
 ## Contributing
 
