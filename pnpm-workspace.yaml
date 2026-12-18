@@ -3,9 +3,6 @@ packages:
   - "packages/tracker"
 
 onlyBuiltDependencies:
-  - "@prisma/client"
-  - "@prisma/engines"
-  - "prisma"
   - "esbuild"
 
 # Security overrides for vulnerable transitive dependencies (pnpm audit).
