@@ -91,6 +91,10 @@ export type Statistics = {
  */
 export type Breakdowns = {
   pages: Breakdown<"views">;
+  /** The page each visit started on, once per visit. */
+  entryPages: Breakdown<"sessions">;
+  /** The page each visit ended on, once per visit. */
+  exitPages: Breakdown<"sessions">;
   /**
    * The host a visit arrived from, once per visit. The empty bucket is a visit
    * whose first pageview carried no external referrer.

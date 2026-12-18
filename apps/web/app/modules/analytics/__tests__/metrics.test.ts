@@ -229,8 +229,9 @@ describe("breakdowns", () => {
   it("fills a panel for every breakdown the dashboard declares", async () => {
     const panels = await metrics.breakdowns("wid", window);
 
-    expect(Object.keys(panels)).toEqual([...BREAKDOWN_DIMENSIONS]);
-    expect(statements).toHaveLength(BREAKDOWN_DIMENSIONS.length);
+    expect(Object.keys(panels)).toEqual([...BREAKDOWN_DIMENSIONS, "exitPages"]);
+    // One per scoped dimension, plus the exit pages' own statement.
+    expect(statements).toHaveLength(BREAKDOWN_DIMENSIONS.length + 1);
   });
 
   it("groups the country panel on geography and the locale panel on language", async () => {
@@ -324,6 +325,7 @@ describe("breakdowns", () => {
 describe("acquisition scope", () => {
   /** The dimensions whose value only exists on the session's first pageview. */
   const ACQUISITION = [
+    "entryPages",
     "referrers",
     "channels",
     "utmSources",
@@ -369,6 +371,7 @@ describe("acquisition scope", () => {
 
     expect(new Set(scoped)).toEqual(
       new Set([
+        "path",
         "channel",
         "referrer_host",
         "utm_campaign",
@@ -379,7 +382,8 @@ describe("acquisition scope", () => {
       ]),
     );
     expect(scoped).toHaveLength(ACQUISITION.length);
-    expect(statements).toHaveLength(BREAKDOWN_DIMENSIONS.length);
+    // Plus the exit pages, which are read off each session's last row instead.
+    expect(statements).toHaveLength(BREAKDOWN_DIMENSIONS.length + 1);
   });
 
   it("leaves the technology dimensions counting pageviews", async () => {
@@ -387,7 +391,9 @@ describe("acquisition scope", () => {
 
     const unscoped = statements
       .filter((statement) => {
-        return !statement.text.includes("is_new_session");
+        return (
+          !statement.text.includes("is_new_session") && !statement.text.includes("distinct on")
+        );
       })
       .map((statement) => {
         return /coalesce\("(\w+)"/.exec(statement.text)?.[1];
@@ -445,9 +451,14 @@ describe("the empty bucket", () => {
 
   /** The column each statement groups on, in the order the panels are asked. */
   const columnsOf = () => {
-    return statements.map((statement) => {
-      return /coalesce\("(\w+)"/.exec(statement.text)?.[1] ?? "";
-    });
+    return statements
+      .filter((statement) => {
+        // The exit pages' own statement, which drops no bucket.
+        return !statement.text.includes("distinct on");
+      })
+      .map((statement) => {
+        return /coalesce\("(\w+)"/.exec(statement.text)?.[1] ?? "";
+      });
   };
 
   it("drops it from the campaign dimensions and keeps it everywhere else", async () => {
@@ -572,7 +583,7 @@ describe("metric semantics", () => {
     await metrics.timeseries("wid", { ...window, unit: "day", tz: "UTC" });
     await metrics.breakdowns("wid", window);
 
-    expect(statements).toHaveLength(2 + BREAKDOWN_DIMENSIONS.length);
+    expect(statements).toHaveLength(2 + BREAKDOWN_DIMENSIONS.length + 1);
 
     for (const { text, params } of statements) {
       // Naming `type` is not only what stops a site's own aurora() calls from
@@ -741,5 +752,48 @@ describe("dimension filters", () => {
         return row.values;
       }),
     ).toEqual([["zh"], ["zh-Hans"]]);
+  });
+});
+
+describe("entry and exit pages", () => {
+  it("reads the landing page off the session's opening pageview", async () => {
+    const { entryPages } = await metrics.breakdowns("wid", window);
+
+    expect(entryPages.unit).toBe("sessions");
+
+    const statement = statements.find(({ text }) => {
+      return text.includes(`coalesce("path"`) && text.includes(`"is_new_session" = $`);
+    });
+
+    expect(statement).toBeDefined();
+  });
+
+  it("reads each visit's last pageview, counted once per session", async () => {
+    answer("distinct on", [{ element: "/thanks", count: 4, unique: 3 }]);
+
+    const { exitPages } = await metrics.breakdowns("wid", window);
+
+    const statement = statements.find(({ text }) => {
+      return text.includes("distinct on");
+    });
+
+    expect(exitPages).toEqual({
+      unit: "sessions",
+      rows: [{ element: "/thanks", count: 4, unique: 3 }],
+    });
+    expect(statement?.text).toContain(`order by "events"."session_id", "events"."created_at" desc`);
+    expect(statement?.text).toContain(`"events"."type" = $`);
+  });
+
+  it("keeps every page of the visits that landed on a filtered entry page", async () => {
+    const { text } = await statementFor(() => {
+      return metrics.statistics("wid", {
+        ...window,
+        dimensions: [{ key: "entry_page", values: ["/pricing"] }],
+      });
+    });
+
+    expect(text).toContain(`coalesce("s"."path", '') IN (`);
+    expect(text).toContain("s.is_new_session");
   });
 });

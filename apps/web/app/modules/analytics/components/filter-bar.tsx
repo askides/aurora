@@ -6,6 +6,7 @@ import { type BreakdownKind, labelFor } from "./breakdown-panel";
 /** Which panel's labelling a filter value is drawn with. */
 const FILTER_KIND: Record<FilterKey, BreakdownKind> = {
   page: "page",
+  entry_page: "page",
   channel: "channel",
   referrer: "referrer",
   browser: "browser",
