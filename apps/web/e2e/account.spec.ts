@@ -73,7 +73,7 @@ test.describe("two-factor sign-in", () => {
     account,
     device,
   }) => {
-    await page.goto("/account");
+    await page.goto("/account?section=security");
     await page.getByRole("button", { name: "Set up two-factor sign-in" }).click();
     await expect(
       page.getByRole("img", { name: "QR code for your authenticator app" }),

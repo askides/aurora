@@ -79,7 +79,7 @@ test.describe("websites", () => {
   });
 
   test("shows the tracking snippet for the site", async ({ page, site }) => {
-    await page.goto(`/websites/${site.id}/edit`);
+    await page.goto(`/websites/${site.id}/edit?section=tracking`);
 
     await expect(page.getByText("Tracking snippet")).toBeVisible();
     await expect(page.getByRole("main")).toContainText(

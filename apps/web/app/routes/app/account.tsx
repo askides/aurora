@@ -10,13 +10,8 @@ import { requireUser, userSessionCookie } from "~/features/auth/server/session.s
 import { twoFactorAction } from "~/features/auth/server/two-factor-actions.server";
 import { enrollment } from "~/features/auth/server/two-factor.server";
 import { TwoFactorCard, type TwoFactorState } from "~/features/auth/ui/two-factor-card";
-import {
-  Page,
-  PageDescription,
-  PageHeader,
-  PageHeading,
-  PageTitle,
-} from "~/ui/components/page-header";
+import { PageDescription, PageHeader, PageHeading, PageTitle } from "~/ui/components/page-header";
+import { SettingsPage, useSettingsSection } from "~/ui/components/settings";
 import { Alert, AlertTitle } from "~/ui/primitives/alert";
 import { Button } from "~/ui/primitives/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/ui/primitives/card";
@@ -127,10 +122,15 @@ export async function action({ request }: Route.ActionArgs) {
   });
 }
 
+const SECTIONS = [
+  { id: "profile", label: "Profile" },
+  { id: "security", label: "Two-factor" },
+  { id: "api-keys", label: "API keys" },
+] as const;
+
 export default function Account({ loaderData, actionData }: Route.ComponentProps) {
   const { user, keys, origin } = loaderData;
-  const navigation = useNavigation();
-  const isSubmitting = navigation.state === "submitting";
+  const section = useSettingsSection(SECTIONS);
   const [searchParams, setSearchParams] = useSearchParams();
   const updated = searchParams.has("updated");
 
@@ -144,19 +144,51 @@ export default function Account({ loaderData, actionData }: Route.ComponentProps
   useEffect(() => {
     if (updated) {
       toast.success("Account updated");
-      setSearchParams({}, { replace: true });
+      setSearchParams(
+        (params) => {
+          params.delete("updated");
+
+          return params;
+        },
+        { replace: true },
+      );
     }
   }, [updated, setSearchParams]);
 
   return (
-    <Page className="max-w-2xl">
-      <PageHeader>
-        <PageHeading>
-          <PageTitle>Account</PageTitle>
-          <PageDescription>Your sign-in details for this Aurora instance.</PageDescription>
-        </PageHeading>
-      </PageHeader>
+    <SettingsPage
+      sections={SECTIONS}
+      active={section}
+      header={
+        <PageHeader>
+          <PageHeading>
+            <PageTitle>Account</PageTitle>
+            <PageDescription>Your sign-in details for this Aurora instance.</PageDescription>
+          </PageHeading>
+        </PageHeader>
+      }
+    >
+      {section === "profile" && <ProfileForm user={user} actionData={actionData} />}
 
+      {section === "security" && <TwoFactorCard state={loaderData.twoFactor} />}
+
+      {section === "api-keys" && <ApiKeysCard keys={keys} origin={origin} />}
+    </SettingsPage>
+  );
+}
+
+function ProfileForm({
+  user,
+  actionData,
+}: {
+  user: Route.ComponentProps["loaderData"]["user"];
+  actionData: Route.ComponentProps["actionData"];
+}) {
+  const navigation = useNavigation();
+  const isSubmitting = navigation.state === "submitting";
+
+  return (
+    <>
       {/* One form, two cards: the action reads every field in a single pass. */}
       <Form method="post" className="flex flex-col gap-4">
         {actionData && "error" in actionData && (
@@ -245,10 +277,6 @@ export default function Account({ loaderData, actionData }: Route.ComponentProps
           </Button>
         </div>
       </Form>
-
-      <TwoFactorCard state={loaderData.twoFactor} />
-
-      <ApiKeysCard keys={keys} origin={origin} />
-    </Page>
+    </>
   );
 }
