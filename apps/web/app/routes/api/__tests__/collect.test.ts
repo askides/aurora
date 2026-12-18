@@ -32,7 +32,12 @@ const stub = vi.hoisted(() => {
     previous: null as { session_id: string; created_at: Date } | null,
     /** The opening pageview of the session a restart carries forward from. */
     opener: null as Record<string, unknown> | null,
-    website: null as { id: string; url: string } | null,
+    website: null as {
+      id: string;
+      url: string;
+      excluded_ips: string[];
+      excluded_paths: string[];
+    } | null,
     insertError: null as unknown,
     inserted: [] as Record<string, unknown>[],
     updates: [] as { values: Record<string, unknown>; where: unknown }[],
@@ -154,7 +159,7 @@ const compile = (where: unknown) => {
 const CHROME =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36";
 
-const SITE = { id: "site-id", url: "https://example.com" };
+const SITE = { id: "site-id", url: "https://example.com", excluded_ips: [], excluded_paths: [] };
 
 const pageview = {
   wid: "site-wid",

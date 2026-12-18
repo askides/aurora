@@ -303,6 +303,7 @@ const CHANNEL_LABELS: Record<ChannelType, string> = {
   social: "Social",
   referral: "Referral",
   campaign: "Campaign",
+  ai: "AI assistants",
 };
 
 export function formatChannel(value: string) {

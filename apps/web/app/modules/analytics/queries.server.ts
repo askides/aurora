@@ -1,7 +1,9 @@
-import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { and, eq, gte, lt, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { events, type EventType } from "~/db/schema";
+import type { FunnelStep } from "~/modules/funnels/steps";
 import { db } from "~/shared/lib/db.server";
+import type { ChartMetric } from "./chart";
 import { FILTER_SCOPES, type DimensionFilter, type FilterKey } from "./filters";
 import { assertTimeseriesUnit, isValidTimeZone } from "./timezone";
 import type { Breakdown, Breakdowns, Statistics, TimeseriesRow } from "./types";
@@ -551,6 +553,170 @@ export async function getWebsiteCustomEvents(
   });
 }
 
+/** One step of a funnel as counted: how many visits reached it, in order. */
+export type FunnelStepCount = { sessions: number; visitors: number };
+
+/** A glob (`/blog/*`) as a LIKE pattern, with LIKE's own wildcards escaped. */
+function likePattern(glob: string) {
+  return glob.replace(/[\\%_]/g, "\\$&").replaceAll("*", "%");
+}
+
+function stepMatch(step: FunnelStep) {
+  return step.kind === "page"
+    ? sql`(${events.type} = 'pageview' and ${events.path} like ${likePattern(step.value)})`
+    : sql`(${events.type} = 'event' and ${events.name} = ${step.value})`;
+}
+
+/**
+ * A funnel, counted within visits: step 1 is every session that did it, and
+ * step n every session that did it *after* doing step n-1. A visit is the unit
+ * because it is the longest span the daily identifier can follow; a journey
+ * across days is not something this schema can see, by design.
+ *
+ * One CTE per step, each joining the previous step's first time per session
+ * and keeping the first matching time after it, which is what "in order"
+ * means. Every step reads the same `ev` slice: the window's rows that match
+ * any step at all, both types, already narrowed by the dashboard's filters.
+ */
+export async function getFunnelCounts(
+  wid: string,
+  steps: FunnelStep[],
+  filters: DateFilters = {},
+): Promise<FunnelStepCount[]> {
+  if (steps.length === 0) {
+    return [];
+  }
+
+  const scope = and(
+    eq(events.website_id, wid),
+    // Both types, named, so the planner still walks the
+    // (website_id, type, created_at) index as two ranges.
+    sql`${events.type} in ('pageview', 'event')`,
+    ...withinRange(filters),
+    ...matching(wid, filters),
+  );
+
+  const flags = steps.map((step, index) => {
+    return sql`${stepMatch(step)} as ${sql.identifier(`m${index}`)}`;
+  });
+
+  const ctes = steps.map((_, index) => {
+    const name = sql.identifier(`s${index}`);
+    const flag = sql.identifier(`m${index}`);
+
+    if (index === 0) {
+      return sql`${name} as (
+        select session_id, min(created_at) as at, min(visitor_id) as visitor
+        from ev where ${flag} group by session_id
+      )`;
+    }
+
+    const previous = sql.identifier(`s${index - 1}`);
+
+    return sql`${name} as (
+      select ev.session_id, min(ev.created_at) as at, min(ev.visitor_id) as visitor
+      from ev join ${previous} as p on p.session_id = ev.session_id and ev.created_at > p.at
+      where ${flag}
+      group by ev.session_id
+    )`;
+  });
+
+  const counts = steps.map((_, index) => {
+    const name = sql.identifier(`s${index}`);
+
+    return sql`select ${index}::int as step, count(*)::int as sessions,
+      count(distinct visitor)::int as visitors from ${name}`;
+  });
+
+  const result = await db.execute<{ step: number; sessions: number; visitors: number }>(sql`
+    with ev as (
+      select ${events.session_id} as session_id, ${events.created_at} as created_at,
+        ${events.visitor_id} as visitor_id, ${sql.join(flags, sql`, `)}
+      from ${events}
+      where ${scope} and (${sql.join(steps.map(stepMatch), sql` or `)})
+    ),
+    ${sql.join(ctes, sql`, `)}
+    ${sql.join(counts, sql` union all `)}
+    order by step
+  `);
+
+  const byStep = new Map(
+    result.rows.map((row) => {
+      return [Number(row.step), row];
+    }),
+  );
+
+  return steps.map((_, index) => {
+    const row = byStep.get(index);
+
+    return { sessions: Number(row?.sessions ?? 0), visitors: Number(row?.visitors ?? 0) };
+  });
+}
+
+/** How many property keys the dashboard lists, busiest first. */
+const PROPERTY_KEYS_LIMIT = 8;
+
+export type PropertyRow = { key: string; value: string; count: number; unique: number };
+
+/**
+ * The props custom events carried, as key, value and how many events reported
+ * that pair.
+ *
+ * Read with `jsonb_each_text` over the window's custom events, which the
+ * `(website_id, type, created_at)` index already narrows to; props are bounded
+ * to 24 scalar keys at ingest, so the expansion is at most 24 rows per event.
+ * Grouped by (key, value, visitor) first and counted after, for the same reason
+ * getWebsiteBreakdown is: a `count(DISTINCT …)` would switch the aggregate off
+ * hashing.
+ *
+ * Cut in SQL to the busiest keys and the top values of each, so a key holding
+ * an order id cannot serialise a row per order into the document.
+ */
+export async function getWebsiteEventProperties(
+  wid: string,
+  filters: DateFilters = {},
+): Promise<PropertyRow[]> {
+  const result = await db.execute<PropertyRow>(sql`
+    with pairs as (
+      select kv.key as key, kv.value as value, ${events.visitor_id} as visitor, count(*) as n
+      from ${events}, jsonb_each_text(${events.props}) as kv
+      where ${scopedTo(wid, "event", filters)}
+        and ${events.props} is not null
+      group by 1, 2, 3
+    ),
+    totals as (
+      select key, value, sum(n)::int as count, count(*)::int as "unique"
+      from pairs
+      group by 1, 2
+    ),
+    keys as (
+      select key from totals
+      group by 1
+      order by sum(count) desc, 1 asc
+      limit ${PROPERTY_KEYS_LIMIT}
+    ),
+    ranked as (
+      select totals.*, row_number() over (
+        partition by totals.key order by totals.count desc, totals.value asc
+      ) as rank
+      from totals join keys using (key)
+    )
+    select key, value, count, "unique"
+    from ranked
+    where rank <= ${BREAKDOWN_LIMIT}
+    order by key asc, count desc, value asc
+  `);
+
+  return result.rows.map((row) => {
+    return {
+      key: row.key,
+      value: row.value,
+      count: Number(row.count),
+      unique: Number(row.unique),
+    };
+  });
+}
+
 /**
  * The five headline figures in one pass.
  *
@@ -597,6 +763,8 @@ export async function getWebsiteStatistics(
       avgDuration: sql<
         number | null
       >`sum(${events.duration}) / nullif(count(DISTINCT ${events.session_id}) FILTER (WHERE ${events.duration} IS NOT NULL), 0)`,
+      // avg() skips the nulls, which are the views no beacon measured.
+      avgScroll: sql<number | null>`avg(${events.scroll_depth})::float8 / 100`,
     })
     .from(events)
     .where(scopedTo(wid, "pageview", filters));
@@ -612,6 +780,7 @@ export async function getWebsiteStatistics(
     // Flattened to 0, a self-hoster whose duration beacons are blocked read a
     // confident "0s" where the honest answer is "no data".
     avgDuration: row?.avgDuration ?? null,
+    avgScroll: row?.avgScroll ?? null,
   };
 }
 
@@ -651,6 +820,19 @@ function bucketAt(value: string | Date): Date {
 }
 
 /**
+ * What one bucket of the chart counts. Visitors and sessions are distinct
+ * counts per bucket, so a visit spanning two buckets is in both, which is what
+ * "active in this hour" means. Pageviews stay a plain `count(*)`: the default
+ * chart keeps the hashable aggregate, and only a chart someone switched pays for
+ * the ordered one.
+ */
+const SERIES_COUNTS: Record<ChartMetric, SQL> = {
+  pageviews: sql`count(*)`,
+  visitors: sql`count(DISTINCT ${events.visitor_id})`,
+  sessions: sql`count(DISTINCT ${events.session_id})`,
+};
+
+/**
  * Bucketed pageview counts, already padded.
  *
  * The empty buckets used to be generated in JS from a single zone offset
@@ -676,8 +858,15 @@ function bucketAt(value: string | Date): Date {
  */
 export async function getWebsiteViewsTimeSeries(
   wid: string,
-  filters: DateFilters & { start: number; end: number; unit: string; tz: string },
+  filters: DateFilters & {
+    start: number;
+    end: number;
+    unit: string;
+    tz: string;
+    metric?: ChartMetric;
+  },
 ): Promise<TimeseriesRow[]> {
+  const count = SERIES_COUNTS[filters.metric ?? "pageviews"];
   const unit = assertTimeseriesUnit(filters.unit);
   const tz = assertZoneName(filters.tz);
 
@@ -688,7 +877,7 @@ export async function getWebsiteViewsTimeSeries(
     with counts as (
       select
         date_trunc(${unit}, ${events.created_at} AT TIME ZONE ${tz}) as ts,
-        count(*)::int as count
+        ${count}::int as count
       from ${events}
       where ${scopedTo(wid, "pageview", filters)}
       group by 1

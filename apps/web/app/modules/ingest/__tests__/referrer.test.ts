@@ -167,9 +167,37 @@ describe("channelOf", () => {
       channelOf("x.com"),
       channelOf("example.org"),
       channelOf(null, { source: "newsletter" }),
+      channelOf("chatgpt.com"),
     ]);
 
     expect(produced).toEqual(new Set(CHANNELS));
+  });
+});
+
+describe("ai assistants", () => {
+  it("reads an assistant's host as the ai channel, subdomains included", () => {
+    expect(channelOf("chatgpt.com")).toBe("ai");
+    expect(channelOf("perplexity.ai")).toBe("ai");
+    expect(channelOf("gemini.google.com")).toBe("ai");
+  });
+
+  it("does not let gemini drag the rest of google.com in", () => {
+    expect(channelOf("google.com")).toBe("search");
+    expect(channelOf("mail.google.com")).toBe("referral");
+  });
+
+  it("reads the tag an assistant adds to its own links", () => {
+    expect(channelOf(null, { source: "chatgpt.com" })).toBe("ai");
+    expect(channelOf("example.org", { source: "ChatGPT.com" })).toBe("ai");
+  });
+
+  it("keeps a deliberate campaign that names an assistant a campaign", () => {
+    expect(channelOf(null, { source: "chatgpt.com", medium: "cpc" })).toBe("campaign");
+    expect(channelOf(null, { source: "chatgpt.com", campaign: "launch" })).toBe("campaign");
+  });
+
+  it("outranks the campaign rule when the referrer itself is an assistant", () => {
+    expect(channelOf("claude.ai", { source: "newsletter" })).toBe("ai");
   });
 });
 

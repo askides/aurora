@@ -1,3 +1,6 @@
+import { addRows, addSeries, addStatistics } from "~/modules/imports/merge";
+import { importedFor, type ImportedWindow } from "~/modules/imports/queries.server";
+import { chartMetricOf, comparesPrevious } from "./chart";
 import { parseFilters } from "./filters";
 import * as metrics from "./metrics.server";
 // Straight from the query layer rather than through metrics: it is the module
@@ -5,6 +8,7 @@ import * as metrics from "./metrics.server";
 // rule the statement enforces are one function and cannot drift apart.
 import { isZoneName } from "./queries.server";
 import { CUSTOM_RANGE, DEFAULT_RANGE, isRangeKey, RANGES } from "./range";
+import { getAnnotations } from "./saved.server";
 import { startOfZonedDay, zonedCalendarDay } from "./timezone";
 
 const DAY_MS = 86_400_000;
@@ -205,6 +209,8 @@ export function resolveFilters(url: URL) {
     tz,
     from,
     to,
+    metric: chartMetricOf(url.searchParams),
+    compare: comparesPrevious(url.searchParams),
     // Applied to both windows alike, so a trend compares like with like.
     dimensions: parseFilters(url.searchParams),
     // Derived from the span rather than carried by the range, so a custom
@@ -227,6 +233,48 @@ export function resolveFilters(url: URL) {
 }
 
 /**
+ * The chart's series, with the previous window laid over it when asked for.
+ * The comparison is a second statement only when the toggle is on.
+ */
+async function chartSeries(
+  wid: string,
+  filters: ReturnType<typeof resolveFilters>,
+  imported: Imported,
+) {
+  const { unit, tz, metric, dimensions } = filters;
+
+  const current = metrics.timeseries(wid, {
+    start: filters.from,
+    end: filters.to,
+    dimensions,
+    unit,
+    tz,
+    metric,
+  });
+
+  if (!filters.compare) {
+    return addSeries(await current, imported.now, metric, unit);
+  }
+
+  const [now, before] = await Promise.all([
+    current,
+    metrics.timeseries(wid, {
+      start: filters.previous.start,
+      end: filters.previous.end,
+      dimensions,
+      unit,
+      tz,
+      metric,
+    }),
+  ]);
+
+  return metrics.withPrevious(
+    addSeries(now, imported.now, metric, unit),
+    addSeries(before, imported.before, metric, unit),
+  );
+}
+
+/**
  * One render is 17 statements: both statistics windows, the series, one per
  * breakdown dimension, and the goals. They are independent index ranges over
  * the same window, so they go out together and the render costs the slowest of
@@ -240,18 +288,42 @@ export function resolveFilters(url: URL) {
  * `is_new_session`: the qual is a heap-side filter over rows the range scan has
  * already fetched, and it halves what reaches the aggregate.
  */
+type Imported = { now: ImportedWindow | null; before: ImportedWindow | null };
+
+/**
+ * History imported from another tool, for both windows. Imports are daily
+ * totals that cannot be split by anything, so a filtered view leaves them out.
+ */
+async function importedHistory(wid: string, filters: ReturnType<typeof resolveFilters>) {
+  if (filters.dimensions.length > 0) {
+    return { now: null, before: null };
+  }
+
+  const [now, before] = await Promise.all([
+    importedFor(wid, { from: filters.from, to: filters.to, tz: filters.tz }),
+    importedFor(wid, { from: filters.previous.start, to: filters.previous.end, tz: filters.tz }),
+  ]);
+
+  return { now, before };
+}
+
 export async function loadDashboard(wid: string, url: URL) {
   const filters = resolveFilters(url);
   const { dimensions } = filters;
   const window = { start: filters.from, end: filters.to, dimensions };
+  const imported = await importedHistory(wid, filters);
 
-  const [stats, previousStats, series, breakdowns, events] = await Promise.all([
-    metrics.statistics(wid, window),
-    metrics.statistics(wid, { ...filters.previous, dimensions }),
-    metrics.timeseries(wid, { ...window, unit: filters.unit, tz: filters.tz }),
-    metrics.breakdowns(wid, window),
-    metrics.customEvents(wid, window),
-  ]);
+  const [stats, previousStats, series, breakdowns, events, properties, funnels, notes] =
+    await Promise.all([
+      metrics.statistics(wid, window),
+      metrics.statistics(wid, { ...filters.previous, dimensions }),
+      chartSeries(wid, filters, imported),
+      metrics.breakdowns(wid, window),
+      metrics.customEvents(wid, window),
+      metrics.eventProperties(wid, window),
+      metrics.funnels(wid, window),
+      getAnnotations(wid, window),
+    ]);
 
   return {
     range: filters.range,
@@ -260,10 +332,27 @@ export async function loadDashboard(wid: string, url: URL) {
     unit: filters.unit,
     tz: filters.tz,
     filters: dimensions,
-    stats,
-    previousStats,
+    metric: filters.metric,
+    compare: filters.compare,
+    stats: addStatistics(stats, imported.now),
+    previousStats: addStatistics(previousStats, imported.before),
     series,
-    breakdowns,
+    breakdowns: imported.now
+      ? {
+          ...breakdowns,
+          pages: addRows(breakdowns.pages, imported.now.pages),
+          referrers: addRows(breakdowns.referrers, imported.now.sources),
+        }
+      : breakdowns,
+    /** Whether imported history is part of these figures, so the page can say so. */
+    includesImported: imported.now !== null,
     events,
+    properties,
+    funnels,
+    annotations: notes.map((note) => {
+      return { id: note.id, at: note.at.getTime(), note: note.note };
+    }),
   };
 }
+
+export type DashboardPayload = Awaited<ReturnType<typeof loadDashboard>>;

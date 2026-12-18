@@ -13,7 +13,9 @@ import {
   Search,
   Share2,
   Smartphone,
+  Sparkles,
   Tablet,
+  Tag,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 // Type-only: nothing in db/schema.ts reaches the client bundle, and the point is
@@ -63,7 +65,8 @@ export type BreakdownKind =
   | "browser"
   | "country"
   | "locale"
-  | "campaign";
+  | "campaign"
+  | "property";
 
 /**
  * A tab is the panel plus the two labels that name it, and it carries the panel
@@ -101,6 +104,7 @@ const KIND_ICON: Record<BreakdownKind, LucideIcon> = {
   country: MapPin,
   locale: Languages,
   campaign: Megaphone,
+  property: Tag,
 };
 
 /**
@@ -119,6 +123,7 @@ const CHANNEL_ICON: Record<ChannelType, LucideIcon> = {
   social: Share2,
   referral: ArrowUpRight,
   campaign: Megaphone,
+  ai: Sparkles,
 };
 
 function iconFor(kind: BreakdownKind, value: string): LucideIcon {
@@ -181,6 +186,7 @@ export function labelFor(kind: BreakdownKind, value: string) {
 const UNIT_LABEL: Record<BreakdownUnit, { column: string; noun: string }> = {
   views: { column: "Views", noun: "views" },
   sessions: { column: "Sessions", noun: "sessions" },
+  events: { column: "Events", noun: "events" },
 };
 
 /**

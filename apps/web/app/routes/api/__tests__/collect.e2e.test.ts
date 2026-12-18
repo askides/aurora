@@ -522,7 +522,20 @@ e2e("a beacon's whole journey", () => {
       rows.map((row) => {
         return row.table_name;
       }),
-    ).toEqual(["events", "users", "websites"]);
+    ).toEqual([
+      "annotations",
+      "api_keys",
+      "events",
+      "funnels",
+      "imported_days",
+      "imported_rows",
+      "imports",
+      "segments",
+      "users",
+      "website_invites",
+      "website_members",
+      "websites",
+    ]);
   });
 
   it("records a search arrival as one bounced session", async () => {
@@ -581,6 +594,7 @@ e2e("a beacon's whole journey", () => {
       // Null and not zero: no duration beacon was sent, which is a different
       // fact from a visit that lasted no time.
       avgDuration: null,
+      avgScroll: null,
       bounces: 1,
     });
     expect(figures.bounces / figures.sessions).toBe(1);
@@ -670,6 +684,7 @@ e2e("a beacon's whole journey", () => {
       uniqueVisits: 1,
       sessions: 1,
       avgDuration: null,
+      avgScroll: null,
       bounces: 0,
     });
 
@@ -737,8 +752,55 @@ e2e("a beacon's whole journey", () => {
       uniqueVisits: 1,
       sessions: 1,
       avgDuration: 10_000,
+      avgScroll: null,
       bounces: 0,
     });
+  });
+
+  it("records how far down each page was read, at its deepest", async () => {
+    const wid = await site("scrolled visit");
+    const root = document.documentElement;
+    const viewport = Object.getOwnPropertyDescriptor(window, "innerHeight");
+
+    Object.defineProperty(root, "scrollHeight", { value: 4000, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: 1000, configurable: true });
+    vi.stubGlobal("scrollY", 0);
+
+    try {
+      await boot(wid, "/long-read");
+
+      // Half way down, then back up: the deepest point is what counts.
+      vi.stubGlobal("scrollY", 1000);
+      clock = 1_000;
+      window.dispatchEvent(new Event("scroll"));
+      vi.stubGlobal("scrollY", 0);
+      clock = 2_000;
+      window.dispatchEvent(new Event("pagehide"));
+
+      expect(
+        beacons
+          .filter((beacon) => {
+            return beacon.url === DURATION;
+          })
+          .map((beacon) => {
+            return beacon.body.scroll;
+          }),
+      ).toEqual([50]);
+
+      expect(await deliver(beacons, { ip: "203.0.113.31" })).toEqual([204, 204]);
+
+      const [row] = await recorded(wid);
+
+      expect(row.scroll_depth).toBe(50);
+      expect((await stats(wid)).avgScroll).toBe(0.5);
+    } finally {
+      Reflect.deleteProperty(root, "scrollHeight");
+      if (viewport) {
+        Object.defineProperty(window, "innerHeight", viewport);
+      } else {
+        Reflect.deleteProperty(window, "innerHeight");
+      }
+    }
   });
 
   it("attributes a utm arrival to Campaigns and leaves the rest out of it", async () => {
@@ -865,6 +927,7 @@ e2e("a beacon's whole journey", () => {
       uniqueVisits: 1,
       sessions: 1,
       avgDuration: null,
+      avgScroll: null,
       bounces: 1,
     });
     expect(views(await series(wid))).toBe(1);
@@ -915,6 +978,7 @@ e2e("a beacon's whole journey", () => {
       uniqueVisits: 2,
       sessions: 2,
       avgDuration: null,
+      avgScroll: null,
       bounces: 2,
     });
     // The panel counts views and the second column counts readers, so one page
@@ -979,8 +1043,50 @@ e2e("a beacon's whole journey", () => {
       uniqueVisits: 1,
       sessions: 2,
       avgDuration: null,
+      avgScroll: null,
       bounces: 2,
     });
+  });
+
+  it("drops the addresses and pages the owner excluded, and nothing else", async () => {
+    const wid = await site("exclusions");
+
+    await sites.updateWebsite(wid, {
+      excluded_ips: ["198.51.100.0/24"],
+      excluded_paths: ["/admin/*"],
+    });
+
+    await boot(wid, "/");
+    history.pushState(null, "", "/admin/users");
+    await tick();
+    history.pushState(null, "", "/pricing");
+    await tick();
+
+    const office = await deliver(beacons, { ip: "198.51.100.23" });
+    const reader = await deliver(beacons, { ip: "203.0.113.40" });
+
+    expect(
+      office.every((status) => {
+        return status === 204;
+      }),
+    ).toBe(true);
+    expect(
+      reader.every((status) => {
+        return status === 204;
+      }),
+    ).toBe(true);
+
+    // Only the reader's two public pages: the office range is gone entirely,
+    // and /admin/users is gone for everyone.
+    expect(
+      (await recorded(wid))
+        .filter((row) => {
+          return row.type === "pageview";
+        })
+        .map((row) => {
+          return row.path;
+        }),
+    ).toEqual(["/", "/pricing"]);
   });
 
   it("answers a crawler 204 and writes nothing", async () => {
@@ -998,6 +1104,7 @@ e2e("a beacon's whole journey", () => {
       uniqueVisits: 0,
       sessions: 0,
       avgDuration: null,
+      avgScroll: null,
       bounces: 0,
     });
     expect((await panels(wid)).pages.rows).toEqual([]);

@@ -22,7 +22,7 @@
  * call site, because a panel whose header and scope are set in two places is a
  * panel that can be mislabelled — which is the defect this exists to remove.
  */
-export type BreakdownUnit = "views" | "sessions";
+export type BreakdownUnit = "views" | "sessions" | "events";
 
 export type BreakdownRow = {
   element: string;
@@ -53,7 +53,16 @@ export type Breakdown<Unit extends BreakdownUnit = BreakdownUnit> = {
   rows: BreakdownRow[];
 };
 
-export type TimeseriesPoint = { timeseries: string; count: number };
+export type TimeseriesPoint = {
+  timeseries: string;
+  count: number;
+  /**
+   * The same bucket of the previous window, by position: the nth bucket of
+   * this window against the nth of the one before it. Present only when the
+   * chart was asked to compare.
+   */
+  previous?: number;
+};
 
 /** One bucket as returned by Postgres, before gaps are padded. */
 export type TimeseriesRow = { ts: Date; count: number };
@@ -78,6 +87,12 @@ export type Statistics = {
    * made the dashboard state a measurement it never took.
    */
   avgDuration: number | null;
+  /**
+   * The average of each pageview's deepest scroll, as a ratio of the page's
+   * height (0.62 is 62%). Null when no pageview in the window reported one:
+   * trackers older than the column, or beacons that never arrived.
+   */
+  avgScroll: number | null;
 };
 
 /**
@@ -149,4 +164,18 @@ export type Website = {
   user_id: string;
   created_at: Date;
   updated_at: Date;
+};
+
+/**
+ * One custom-event property and how often each of its values was reported.
+ * Counted in events, since a property is a fact about the event that carried it.
+ */
+export type PropertyBreakdown = { key: string } & Breakdown<"events">;
+
+/** One funnel as the dashboard draws it: its steps and how many visits reached each. */
+export type FunnelReport = {
+  id: string;
+  name: string;
+  steps: { kind: "page" | "event"; value: string }[];
+  counts: { sessions: number; visitors: number }[];
 };

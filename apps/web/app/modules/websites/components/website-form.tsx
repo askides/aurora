@@ -23,6 +23,7 @@ import {
 } from "~/shared/ui/input-group";
 import { Spinner } from "~/shared/ui/spinner";
 import { Switch } from "~/shared/ui/switch";
+import { Textarea } from "~/shared/ui/textarea";
 
 /**
  * Lives with the form it validates — the create and edit routes both submit
@@ -38,6 +39,8 @@ export type WebsiteFormValues = {
   name?: string;
   url?: string;
   is_public?: boolean;
+  excluded_ips?: string[];
+  excluded_paths?: string[];
 };
 
 // Stable reference so the default doesn't change identity on every render.
@@ -60,12 +63,15 @@ export function WebsiteForm({
   error,
   shareLink,
   snippet,
+  embed,
 }: {
   isNew?: boolean;
   values?: WebsiteFormValues;
   error?: string;
   shareLink?: string;
   snippet?: string;
+  /** The iframe that shows the public dashboard on another site. */
+  embed?: string;
 }) {
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
@@ -179,6 +185,92 @@ export function WebsiteForm({
                   </InputGroup>
                 </Field>
               )}
+
+              {isPublic && embed && (
+                <Field>
+                  <FieldTitle>Embed code</FieldTitle>
+                  <div className="relative">
+                    <pre className="max-h-40 overflow-auto rounded-lg bg-muted px-3 py-2 pr-11 font-mono text-xs leading-6 break-all whitespace-pre-wrap">
+                      {embed}
+                    </pre>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label="Copy embed code"
+                      className="absolute top-1 right-1"
+                      onClick={() => {
+                        return copyToClipboard(embed, "Embed code copied");
+                      }}
+                    >
+                      <CopyIcon />
+                    </Button>
+                  </div>
+                  <FieldDescription>
+                    Shows the public dashboard inside another site, without Aurora&apos;s header.
+                    Change <code className="font-mono">theme=light</code> to{" "}
+                    <code className="font-mono">dark</code>, or add{" "}
+                    <code className="font-mono">&amp;background=transparent</code>.
+                  </FieldDescription>
+                </Field>
+              )}
+            </FieldGroup>
+          </CardContent>
+        </Card>
+      )}
+
+      {!isNew && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Exclusions</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="excluded_ips">IP addresses</FieldLabel>
+                <Textarea
+                  id="excluded_ips"
+                  name="excluded_ips"
+                  rows={3}
+                  className="font-mono text-xs"
+                  placeholder={"203.0.113.7\n198.51.100.0/24"}
+                  defaultValue={(values.excluded_ips ?? []).join("\n")}
+                />
+                <FieldDescription>
+                  One address or CIDR range per line. Visits from them are not counted. This needs
+                  the visitor&apos;s real address, so set AURORA_IP_HEADER behind a proxy.
+                </FieldDescription>
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="excluded_paths">Pages</FieldLabel>
+                <Textarea
+                  id="excluded_paths"
+                  name="excluded_paths"
+                  rows={3}
+                  className="font-mono text-xs"
+                  placeholder={"/admin/*\n/preview"}
+                  defaultValue={(values.excluded_paths ?? []).join("\n")}
+                />
+                <FieldDescription>
+                  One path per line. Use * as a wildcard: /admin/* skips everything under /admin.
+                </FieldDescription>
+              </Field>
+
+              <Field>
+                <FieldTitle>Your own visits</FieldTitle>
+                <FieldDescription>
+                  To stop counting yourself in one browser, open your site there, open the browser
+                  console and run{" "}
+                  <code className="font-mono">localStorage.aurora_ignore = &quot;true&quot;</code>.
+                  The script only reads this flag; it never writes anything to the browser. Remove
+                  it with{" "}
+                  <code className="font-mono">
+                    localStorage.removeItem(&quot;aurora_ignore&quot;)
+                  </code>
+                  .
+                </FieldDescription>
+              </Field>
             </FieldGroup>
           </CardContent>
         </Card>

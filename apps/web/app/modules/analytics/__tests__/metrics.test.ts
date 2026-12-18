@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as metrics from "../metrics.server";
-import { BREAKDOWN_DIMENSIONS } from "../queries.server";
+import { BREAKDOWN_DIMENSIONS, getFunnelCounts } from "../queries.server";
 
 const { answers, statements } = vi.hoisted(() => {
   return {
@@ -795,5 +795,109 @@ describe("entry and exit pages", () => {
 
     expect(text).toContain(`coalesce("s"."path", '') IN (`);
     expect(text).toContain("s.is_new_session");
+  });
+});
+
+describe("event properties", () => {
+  it("expands the props of custom events only, grouping before counting visitors", async () => {
+    const { text, params } = await statementFor(() => {
+      return metrics.eventProperties("wid", window);
+    });
+
+    expect(text).toContain(`jsonb_each_text("events"."props")`);
+    expect(params).toContain("event");
+    expect(params).not.toContain("pageview");
+    expect(text).not.toContain("count(DISTINCT");
+  });
+
+  it("returns one panel per key, busiest key first", async () => {
+    answer("jsonb_each_text", [
+      { key: "seats", value: "4", count: 1, unique: 1 },
+      { key: "plan", value: "pro", count: 5, unique: 4 },
+      { key: "plan", value: "free", count: 2, unique: 2 },
+    ]);
+
+    const panels = await metrics.eventProperties("wid", window);
+
+    expect(panels).toEqual([
+      {
+        key: "plan",
+        unit: "events",
+        rows: [
+          { element: "pro", count: 5, unique: 4 },
+          { element: "free", count: 2, unique: 2 },
+        ],
+      },
+      { key: "seats", unit: "events", rows: [{ element: "4", count: 1, unique: 1 }] },
+    ]);
+  });
+});
+
+describe("chart metric", () => {
+  it("counts pageviews by default, and distinct ids for visitors and sessions", async () => {
+    const texts: string[] = [];
+
+    for (const metric of [undefined, "visitors", "sessions"] as const) {
+      const { text } = await statementFor(() => {
+        return metrics.timeseries("wid", { ...window, unit: "day", tz: "UTC", metric });
+      });
+
+      texts.push(text);
+      statements.length = 0;
+    }
+
+    expect(texts[0]).toContain("count(*)::int as count");
+    expect(texts[1]).toContain(`count(DISTINCT "events"."visitor_id")::int as count`);
+    expect(texts[2]).toContain(`count(DISTINCT "events"."session_id")::int as count`);
+  });
+});
+
+describe("funnels", () => {
+  const steps = [
+    { kind: "page" as const, value: "/blog/*" },
+    { kind: "page" as const, value: "/100%_off" },
+    { kind: "event" as const, value: "signup" },
+  ];
+
+  it("chains each step to the first time the one before it happened, per visit", async () => {
+    const { text, params } = await statementFor(() => {
+      return getFunnelCounts("wid", steps, window);
+    });
+
+    expect(text).toContain(
+      `join "s0" as p on p.session_id = ev.session_id and ev.created_at > p.at`,
+    );
+    expect(text).toContain(
+      `join "s1" as p on p.session_id = ev.session_id and ev.created_at > p.at`,
+    );
+    expect(text).toContain(`in ('pageview', 'event')`);
+    // A glob becomes LIKE, and LIKE's own wildcards in a real path are literal.
+    expect(params).toContain("/blog/%");
+    expect(params).toContain("/100\\%\\_off");
+    expect(params).toContain("signup");
+  });
+
+  it("reports every step, zero where no visit got that far", async () => {
+    answer("union all", [
+      { step: 0, sessions: 10, visitors: 9 },
+      { step: 1, sessions: 4, visitors: 4 },
+    ]);
+
+    expect(await getFunnelCounts("wid", steps, window)).toEqual([
+      { sessions: 10, visitors: 9 },
+      { sessions: 4, visitors: 4 },
+      { sessions: 0, visitors: 0 },
+    ]);
+  });
+
+  it("takes the dashboard's filters like every other figure", async () => {
+    const { text } = await statementFor(() => {
+      return getFunnelCounts("wid", steps, {
+        ...window,
+        dimensions: [{ key: "country", values: ["IT"] }],
+      });
+    });
+
+    expect(text).toContain(`coalesce("events"."country", '') IN (`);
   });
 });
