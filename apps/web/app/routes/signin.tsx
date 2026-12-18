@@ -60,7 +60,7 @@ export async function action({ request }: Route.ActionArgs) {
   // Only allow relative paths, so ?redirectTo can't bounce to another origin.
   const safeRedirect = redirectTo.startsWith("/") ? redirectTo : "/";
 
-  return createUserSession(user.id, safeRedirect);
+  return createUserSession(user, safeRedirect);
 }
 
 export default function SignIn({ loaderData, actionData }: Route.ComponentProps) {

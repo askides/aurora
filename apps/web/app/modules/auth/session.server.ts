@@ -1,7 +1,8 @@
+import { createHmac } from "node:crypto";
 import { createCookieSessionStorage, redirect } from "react-router";
 import { getUser } from "./queries.server";
 
-type SessionData = { userId: string };
+type SessionData = { userId: string; credential: string };
 type SessionFlashData = { error: string };
 
 const sessionSecret = process.env.SESSION_SECRET;
@@ -23,6 +24,24 @@ export const sessionStorage = createCookieSessionStorage<SessionData, SessionFla
 });
 
 export const { getSession, commitSession, destroySession } = sessionStorage;
+
+/**
+ * A stamp of the user's current password, carried in the session.
+ *
+ * The session lives entirely in a signed cookie, so the server keeps nothing it
+ * could revoke: a copied cookie stayed valid for its full 30 days even after
+ * the owner changed their password. Every password change writes a new bcrypt
+ * hash with a new salt, so a stamp taken from the hash stops matching the
+ * moment the password changes, and every session issued before it is refused.
+ *
+ * Keyed with the session secret so the cookie never carries anything derived
+ * from the hash that could be checked offline.
+ */
+function credentialStamp(passwordHash: string) {
+  return createHmac("sha256", sessionSecret!).update(passwordHash).digest("base64url").slice(0, 22);
+}
+
+type SessionSubject = { id: string; password: string };
 
 export type SessionUser = {
   id: string;
@@ -48,6 +67,12 @@ export async function getCurrentUser(request: Request): Promise<SessionUser | nu
     return null;
   }
 
+  // Also refuses sessions issued before the stamp existed, which signs
+  // everyone out once when this ships.
+  if (session.get("credential") !== credentialStamp(user.password)) {
+    return null;
+  }
+
   const { password: _password, ...safeUser } = user;
 
   return safeUser;
@@ -70,13 +95,19 @@ export async function requireUser(request: Request): Promise<SessionUser> {
   return user;
 }
 
-export async function createUserSession(userId: string, redirectTo: string) {
+/** A Set-Cookie value for a fresh session belonging to `user`. */
+export async function userSessionCookie(user: SessionSubject) {
   const session = await getSession();
 
-  session.set("userId", userId);
+  session.set("userId", user.id);
+  session.set("credential", credentialStamp(user.password));
 
+  return commitSession(session);
+}
+
+export async function createUserSession(user: SessionSubject, redirectTo: string) {
   return redirect(redirectTo, {
-    headers: { "Set-Cookie": await commitSession(session) },
+    headers: { "Set-Cookie": await userSessionCookie(user) },
   });
 }
 

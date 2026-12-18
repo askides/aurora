@@ -1,10 +1,10 @@
 import { TriangleAlertIcon } from "lucide-react";
 import { useEffect } from "react";
-import { Form, useNavigation } from "react-router";
+import { Form, redirect, useNavigation, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { z } from "zod";
 import { updateUser } from "~/modules/auth/queries.server";
-import { requireUser } from "~/modules/auth/session.server";
+import { requireUser, userSessionCookie } from "~/modules/auth/session.server";
 import {
   Page,
   PageDescription,
@@ -64,24 +64,45 @@ export async function action({ request }: Route.ActionArgs) {
   // An empty password field means "keep the existing one".
   const { password: newPassword, ...rest } = parsed.data;
 
-  await updateUser(user.id, {
+  const updated = await updateUser(user.id, {
     ...rest,
     ...(newPassword ? { password: newPassword } : {}),
   });
 
-  return { ok: true };
+  if (!newPassword) {
+    return { ok: true };
+  }
+
+  // The new password ends every other session, this one included, so the
+  // browser that changed it gets a fresh session and stays signed in. A
+  // redirect rather than data: on a plain form post the page's loaders run in
+  // the same request, still carrying the old cookie, and would sign this
+  // browser out too.
+  return redirect("/account?updated=1", {
+    headers: { "Set-Cookie": await userSessionCookie(updated) },
+  });
 }
 
 export default function Account({ loaderData, actionData }: Route.ComponentProps) {
   const { user } = loaderData;
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
+  const [searchParams, setSearchParams] = useSearchParams();
+  const updated = searchParams.has("updated");
 
   useEffect(() => {
     if (actionData && "ok" in actionData) {
       toast.success("Account updated");
     }
   }, [actionData]);
+
+  // A password change redirects here to hand over the new session cookie.
+  useEffect(() => {
+    if (updated) {
+      toast.success("Account updated");
+      setSearchParams({}, { replace: true });
+    }
+  }, [updated, setSearchParams]);
 
   return (
     <Page className="max-w-2xl">
