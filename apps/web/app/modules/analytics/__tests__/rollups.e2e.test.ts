@@ -196,9 +196,14 @@ e2e("daily totals against raw events", () => {
       });
 
       expect(raw.visits).toBeGreaterThan(0);
-      expect({ ...fast, avgDuration: null }).toEqual({ ...raw, avgDuration: null });
+      expect({ ...fast, avgDuration: null, avgScroll: null }).toEqual({
+        ...raw,
+        avgDuration: null,
+        avgScroll: null,
+      });
       // Summed in a different order, so equal to the last few bits.
       expect(fast.avgDuration).toBeCloseTo(raw.avgDuration ?? Number.NaN, 6);
+      expect(fast.avgScroll).toBeCloseTo(raw.avgScroll ?? Number.NaN, 9);
     });
 
     it("gives the same rows in every panel", async () => {
@@ -210,6 +215,15 @@ e2e("daily totals against raw events", () => {
         expect({ dimension, empty: raw.rows.length === 0 }).toEqual({ dimension, empty: false });
         expect({ dimension, ...fast }).toEqual({ dimension, ...raw });
       }
+    });
+
+    it("gives the same exit pages", async () => {
+      const { raw, fast } = await both((filters) => {
+        return queries.getWebsiteExitPages(wid, filters);
+      });
+
+      expect(raw.rows.length).toBeGreaterThan(0);
+      expect(fast).toEqual(raw);
     });
 
     it("gives the same goals and revenue", async () => {
@@ -339,6 +353,7 @@ function traffic(wid: string) {
           is_new_session: opening,
           is_a_bounce: opening && pages === 1,
           duration: random() < 0.85 ? Math.floor(random() * 300_000) : null,
+          scroll_depth: random() < 0.7 ? Math.floor(random() * 101) : null,
           ...(opening ? source : { referrer_host: null, channel: "direct" as const, ...NO_UTM }),
           ...device,
           ...place,

@@ -1,5 +1,7 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
+  bigint,
   boolean,
   check,
   date,
@@ -10,6 +12,7 @@ import {
   numeric,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -49,6 +52,20 @@ export const users = pgTable("users", {
   lastname: text("lastname").notNull(),
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
+  /**
+   * The shared TOTP secret, base32. Readable rather than hashed because
+   * checking a code means computing it from the secret; set while enrolling,
+   * and in force only once `totp_enabled_at` is.
+   */
+  totp_secret: text("totp_secret"),
+  totp_enabled_at: timestamp("totp_enabled_at", { withTimezone: true, precision: 3 }),
+  /** The last 30-second step a code was accepted for, so a code works once. */
+  totp_last_step: bigint("totp_last_step", { mode: "number" }),
+  /** SHA-256 hashes of the unused recovery codes. */
+  recovery_codes: text("recovery_codes")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   created_at: createdAt(3),
   updated_at: updatedAt(3),
 });
@@ -60,6 +77,16 @@ export const websites = pgTable(
     name: text("name").notNull(),
     url: text("url").notNull(),
     is_public: boolean("is_public").notNull().default(false),
+    /** Addresses and CIDR ranges whose traffic ingest drops. See exclusions.server.ts. */
+    excluded_ips: text("excluded_ips")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** Path patterns (`/admin/*`) whose traffic ingest drops. */
+    excluded_paths: text("excluded_paths")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     user_id: text("user_id")
       .notNull()
       .references(
@@ -86,7 +113,7 @@ export type EventType = "pageview" | "event";
  * and the utm params, because deriving it at read time would mean carrying the
  * search/social host lists into every breakdown query.
  */
-export type ChannelType = "direct" | "search" | "social" | "referral" | "campaign";
+export type ChannelType = "direct" | "search" | "social" | "referral" | "campaign" | "ai";
 
 /**
  * Form factor as the user agent reports it. A guess about the kind of device,
@@ -156,6 +183,13 @@ export const events = pgTable(
     // Nullable: "never measured" must stay distinguishable from "lasted 0ms",
     // otherwise unreported pageviews drag the average visit time down.
     duration: doublePrecision("duration"),
+    /**
+     * How far down the page the visitor got, in whole percent, at its deepest.
+     * Written by the same beacon as `duration` and, like it, in no index, so the
+     * UPDATE stays HOT. Null where no beacon arrived, kept apart from 0 for the
+     * same reason `duration` is.
+     */
+    scroll_depth: smallint("scroll_depth"),
     // Hostname only, `www.` stripped, self-referrals dropped. The full URL is a
     // path on somebody else's site: PII we would never display and must not
     // keep just because the browser offered it.
@@ -287,10 +321,14 @@ export const events = pgTable(
       // Every one of them is resolved once at ingest and grouped on at read time,
       // so an unexpected value would not fail anything: it would quietly stop
       // being counted anywhere, which is the failure that takes longest to see.
+      check(
+        "events_scroll_depth_range",
+        sql`${t.scroll_depth} IS NULL OR (${t.scroll_depth} >= 0 AND ${t.scroll_depth} <= 100)`,
+      ),
       check("events_type_valid", sql`${t.type} IN ('pageview', 'event')`),
       check(
         "events_channel_valid",
-        sql`${t.channel} IN ('direct', 'search', 'social', 'referral', 'campaign')`,
+        sql`${t.channel} IN ('direct', 'search', 'social', 'referral', 'campaign', 'ai')`,
       ),
       check(
         "events_device_valid",
@@ -300,6 +338,288 @@ export const events = pgTable(
         "events_screen_class_valid",
         sql`${t.screen_class} IS NULL OR ${t.screen_class} IN ('mobile', 'tablet', 'laptop', 'desktop')`,
       ),
+    ];
+  },
+);
+
+/**
+ * A funnel: an ordered list of steps (see modules/funnels/steps.ts) counted
+ * within each visit. Steps are a small jsonb list rather than a child table:
+ * they are only ever read and written whole, alongside the funnel.
+ */
+export const funnels = pgTable(
+  "funnels",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    name: text("name").notNull(),
+    steps: jsonb("steps").$type<FunnelStepRow[]>().notNull(),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [index("funnels_website_id_idx").on(t.website_id)];
+  },
+);
+
+/** Mirrors `FunnelStep` in modules/funnels/steps.ts; db/ cannot import modules/. */
+export type FunnelStepRow = { kind: "page" | "event"; value: string };
+
+export type Funnel = typeof funnels.$inferSelect;
+
+/**
+ * A saved set of dashboard filters. `query` is the filters as the URL carries
+ * them (`country=IT&channel=search`), so applying a segment is a navigation
+ * and parseFilters stays the one place that reads them.
+ */
+export const segments = pgTable(
+  "segments",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    name: text("name").notNull(),
+    query: text("query").notNull(),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [index("segments_website_id_idx").on(t.website_id)];
+  },
+);
+
+/** A note pinned to a moment on the chart: a launch, a migration, an outage. */
+export const annotations = pgTable(
+  "annotations",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    at: timestamp("at", { withTimezone: true, precision: 3 }).notNull(),
+    note: text("note").notNull(),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [index("annotations_website_id_at_idx").on(t.website_id, t.at)];
+  },
+);
+
+/**
+ * A key for the stats API. Only a SHA-256 of the secret is stored: the key is
+ * shown once when it is made and cannot be read back, and a database leak
+ * gives nobody a working key. `prefix` is the first characters of the key,
+ * kept so the owner can tell their keys apart.
+ */
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: id(),
+    user_id: text("user_id")
+      .notNull()
+      .references(
+        () => {
+          return users.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    name: text("name").notNull(),
+    prefix: text("prefix").notNull(),
+    key_hash: text("key_hash").notNull().unique(),
+    last_used_at: timestamp("last_used_at", { withTimezone: true, precision: 3 }),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [index("api_keys_user_id_idx").on(t.user_id)];
+  },
+);
+
+/**
+ * What someone other than a site's owner may do with it: a viewer reads the
+ * dashboard, an admin also changes its settings and its members. Only the
+ * owner (websites.user_id) can delete or hand over the site.
+ */
+export type MemberRole = "viewer" | "admin";
+
+export const MEMBER_ROLES = ["viewer", "admin"] as const satisfies readonly MemberRole[];
+
+const memberRoleCheck = (column: AnyPgColumn, name: string) => {
+  return check(name, sql`${column} in ('viewer', 'admin')`);
+};
+
+/** People a site is shared with, besides its owner. */
+export const websiteMembers = pgTable(
+  "website_members",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    user_id: text("user_id")
+      .notNull()
+      .references(
+        () => {
+          return users.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    role: text("role").$type<MemberRole>().notNull(),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [
+      uniqueIndex("website_members_website_user_idx").on(t.website_id, t.user_id),
+      index("website_members_user_id_idx").on(t.user_id),
+      memberRoleCheck(t.role, "website_members_role_check"),
+    ];
+  },
+);
+
+/**
+ * A link that adds whoever opens it, signed in, as a member. Aurora sends no
+ * mail, so the person inviting passes the link on; the token is kept only as a
+ * hash, like an API key, and works once.
+ */
+export const websiteInvites = pgTable(
+  "website_invites",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    /** Who it is meant for, as a reminder in the list; not checked on accept. */
+    label: text("label").notNull(),
+    role: text("role").$type<MemberRole>().notNull(),
+    token_hash: text("token_hash").notNull().unique(),
+    expires_at: timestamp("expires_at", { withTimezone: true, precision: 3 }).notNull(),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [
+      index("website_invites_website_id_idx").on(t.website_id),
+      memberRoleCheck(t.role, "website_invites_role_check"),
+    ];
+  },
+);
+
+export type ImportSource = "csv" | "ga4";
+
+/**
+ * History brought in from another tool, as daily totals. Kept apart from
+ * `events` because it is aggregated: it can be added to a day's figures but
+ * never filtered or split by anything it was not exported with.
+ */
+export const imports = pgTable(
+  "imports",
+  {
+    id: id(),
+    website_id: text("website_id")
+      .notNull()
+      .references(
+        () => {
+          return websites.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    source: text("source").$type<ImportSource>().notNull(),
+    label: text("label").notNull(),
+    first_date: date("first_date", { mode: "string" }).notNull(),
+    last_date: date("last_date", { mode: "string" }).notNull(),
+    created_at: createdAt(3),
+    updated_at: updatedAt(3),
+  },
+  (t) => {
+    return [
+      index("imports_website_id_idx").on(t.website_id),
+      check("imports_source_check", sql`${t.source} in ('csv', 'ga4')`),
+    ];
+  },
+);
+
+/** One row per imported day. `duration` is the day's total visit time in ms. */
+export const importedDays = pgTable(
+  "imported_days",
+  {
+    import_id: text("import_id")
+      .notNull()
+      .references(
+        () => {
+          return imports.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    website_id: text("website_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    visitors: integer("visitors").notNull(),
+    pageviews: integer("pageviews").notNull(),
+    sessions: integer("sessions").notNull(),
+    bounces: integer("bounces").notNull(),
+    duration: doublePrecision("duration"),
+  },
+  (t) => {
+    return [
+      index("imported_days_website_date_idx").on(t.website_id, t.date),
+      index("imported_days_import_id_idx").on(t.import_id),
+    ];
+  },
+);
+
+/** Per day, a page or a source with its counts; `kind` says which. */
+export const importedRows = pgTable(
+  "imported_rows",
+  {
+    import_id: text("import_id")
+      .notNull()
+      .references(
+        () => {
+          return imports.id;
+        },
+        { onDelete: "cascade" },
+      ),
+    website_id: text("website_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    kind: text("kind").$type<"page" | "source">().notNull(),
+    element: text("element").notNull(),
+    count: integer("count").notNull(),
+    visitors: integer("visitors").notNull(),
+  },
+  (t) => {
+    return [
+      index("imported_rows_website_kind_date_idx").on(t.website_id, t.kind, t.date),
+      index("imported_rows_import_id_idx").on(t.import_id),
+      check("imported_rows_kind_check", sql`${t.kind} in ('page', 'source')`),
     ];
   },
 );
@@ -359,6 +679,9 @@ export const dailyTotals = pgTable(
     bounces: integer("bounces").notNull(),
     duration_sum: doublePrecision("duration_sum"),
     timed_sessions: integer("timed_sessions").notNull(),
+    // `avgScroll` is `scroll_sum / scrolled_views / 100`.
+    scroll_sum: bigint("scroll_sum", { mode: "number" }),
+    scrolled_views: integer("scrolled_views").notNull(),
   },
   (t) => {
     return [primaryKey({ columns: [t.website_id, t.day] })];

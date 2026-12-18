@@ -26,6 +26,8 @@ CREATE TABLE "daily_totals" (
 	"bounces" integer NOT NULL,
 	"duration_sum" double precision,
 	"timed_sessions" integer NOT NULL,
+	"scroll_sum" bigint,
+	"scrolled_views" integer NOT NULL,
 	CONSTRAINT "daily_totals_website_id_day_pk" PRIMARY KEY("website_id","day")
 );
 --> statement-breakpoint

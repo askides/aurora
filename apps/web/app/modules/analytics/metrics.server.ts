@@ -1,9 +1,14 @@
 import localeCodes from "locale-codes";
+import { getFunnels } from "~/modules/funnels/queries.server";
+import type { ChartMetric } from "./chart";
 import type { DimensionFilter } from "./filters";
 import {
   BREAKDOWN_DIMENSIONS,
   getWebsiteBreakdown,
   getWebsiteCustomEvents,
+  getFunnelCounts,
+  getWebsiteEventProperties,
+  getWebsiteExitPages,
   getWebsiteStatistics,
   getWebsiteViewsTimeSeries,
   type CustomEventRow,
@@ -16,6 +21,8 @@ import type {
   BreakdownRow,
   Breakdowns,
   BreakdownUnit,
+  FunnelReport,
+  PropertyBreakdown,
   Statistics,
   TimeseriesPoint,
 } from "./types";
@@ -26,6 +33,7 @@ export type {
   Breakdowns,
   BreakdownUnit,
   CustomEventRow,
+  PropertyBreakdown,
   EventRevenue,
   Statistics,
   TimeseriesPoint,
@@ -68,7 +76,7 @@ export async function rolledUntil(wid: string): Promise<number | null> {
  */
 export async function timeseries(
   wid: string,
-  filters: Window & { unit: string; tz: string },
+  filters: Window & { unit: string; tz: string; metric?: ChartMetric },
 ): Promise<TimeseriesPoint[]> {
   const rows = await getWebsiteViewsTimeSeries(wid, filters);
 
@@ -95,18 +103,21 @@ export async function timeseries(
  * column header gets to decide what the numbers are.
  */
 export async function breakdowns(wid: string, filters: Window): Promise<Breakdowns> {
-  const panels = await Promise.all(
-    BREAKDOWN_DIMENSIONS.map(async (dimension) => {
-      const panel = await getWebsiteBreakdown(wid, dimension, filters);
+  const [panels, exitPages] = await Promise.all([
+    Promise.all(
+      BREAKDOWN_DIMENSIONS.map(async (dimension) => {
+        const panel = await getWebsiteBreakdown(wid, dimension, filters);
 
-      return [
-        dimension,
-        dimension === "locales" ? { ...panel, rows: panel.rows.map(toLocaleName) } : panel,
-      ] as const;
-    }),
-  );
+        return [
+          dimension,
+          dimension === "locales" ? { ...panel, rows: panel.rows.map(toLocaleName) } : panel,
+        ] as const;
+      }),
+    ),
+    getWebsiteExitPages(wid, filters),
+  ]);
 
-  return Object.fromEntries(panels) as Breakdowns;
+  return { ...Object.fromEntries(panels), exitPages } as Breakdowns;
 }
 
 /**
@@ -145,4 +156,61 @@ export function statistics(wid: string, filters: Window): Promise<Statistics> {
 
 export function customEvents(wid: string, filters: Window): Promise<CustomEventRow[]> {
   return getWebsiteCustomEvents(wid, filters);
+}
+
+function eventsCarrying(panel: PropertyBreakdown) {
+  return panel.rows.reduce((sum, row) => {
+    return sum + row.count;
+  }, 0);
+}
+
+/**
+ * The custom-event properties as one panel per key, keys ordered by how many
+ * events carried them, values by count. The query has already cut both.
+ */
+export async function eventProperties(wid: string, filters: Window): Promise<PropertyBreakdown[]> {
+  const rows = await getWebsiteEventProperties(wid, filters);
+  const byKey = new Map<string, PropertyBreakdown>();
+
+  for (const row of rows) {
+    const panel = byKey.get(row.key) ?? { key: row.key, unit: "events", rows: [] };
+
+    panel.rows.push({ element: row.value, count: row.count, unique: row.unique });
+    byKey.set(row.key, panel);
+  }
+
+  // oxlint-disable-next-line unicorn/no-array-sort
+  return [...byKey.values()].sort((a, b) => {
+    return eventsCarrying(b) - eventsCarrying(a) || a.key.localeCompare(b.key);
+  });
+}
+
+/**
+ * The previous window's counts laid over this one's buckets, by position.
+ *
+ * Both windows are the same length (see previousWindow in loader.server.ts),
+ * so they pad to the same number of buckets except across a DST change, where
+ * the hourly series can differ by one: the overlay then simply stops a bucket
+ * early or late rather than shifting every point.
+ */
+export function withPrevious(current: TimeseriesPoint[], previous: TimeseriesPoint[]) {
+  return current.map((point, index) => {
+    return { ...point, previous: previous[index]?.count ?? 0 };
+  });
+}
+
+/** Every funnel the site has defined, each counted over the window. */
+export async function funnels(wid: string, filters: Window): Promise<FunnelReport[]> {
+  const defined = await getFunnels(wid);
+
+  return Promise.all(
+    defined.map(async (funnel) => {
+      return {
+        id: funnel.id,
+        name: funnel.name,
+        steps: funnel.steps,
+        counts: await getFunnelCounts(wid, funnel.steps, filters),
+      };
+    }),
+  );
 }

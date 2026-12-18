@@ -20,6 +20,9 @@ export const SETTLE_MS = 2 * 3_600_000;
 /** The `dimension` value that holds custom events by name, beside the panels. */
 export const GOALS_DIMENSION = "goals";
 
+/** The `dimension` value that holds each session's last page. */
+export const EXIT_PAGES_DIMENSION = "exitPages";
+
 /** UTC midnight at or before `ms`. */
 export function utcDay(ms: number) {
   return Math.floor(ms / DAY_MS) * DAY_MS;

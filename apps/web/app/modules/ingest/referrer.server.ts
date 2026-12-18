@@ -61,6 +61,32 @@ export const SOCIAL_HOSTS = [
 ] as const;
 
 /**
+ * AI assistants and answer engines whose answers link out: a visit from one of
+ * these is someone who asked a chatbot and was sent here, which is neither a
+ * search results page nor somebody's feed. Matched whole or as a subdomain,
+ * like the social list; `gemini.google.com` is spelled out because a suffix
+ * match on `google.com` is exactly the mistake SEARCH_HOSTS warns about.
+ *
+ * The same names count when they arrive as `utm_source` alone: ChatGPT tags its
+ * outbound links `?utm_source=chatgpt.com` and the referrer is often stripped,
+ * so the tag is the only trace of the assistant.
+ */
+export const AI_HOSTS = [
+  "chatgpt.com",
+  "chat.openai.com",
+  "perplexity.ai",
+  "claude.ai",
+  "gemini.google.com",
+  "copilot.microsoft.com",
+  "chat.deepseek.com",
+  "meta.ai",
+  "grok.com",
+  "chat.mistral.ai",
+  "you.com",
+  "phind.com",
+] as const;
+
+/**
  * These three run one domain per country — google.de, yahoo.co.jp,
  * yandex.com.tr — and between them that is most of the search traffic outside
  * the US. Listing ~190 hostnames would bury the readable list above, so their
@@ -154,6 +180,27 @@ const isSearchBrand = (host: string) => {
   return brand !== undefined && SEARCH_BRANDS.has(brand);
 };
 
+const isAi = (host: string) => {
+  return AI_HOSTS.some((entry) => {
+    return host === entry || host.endsWith(`.${entry}`);
+  });
+};
+
+/**
+ * A utm_source naming an assistant, with no other campaign parameter beside
+ * it: the tag the assistant adds by itself, not a campaign someone ran. A
+ * source with a medium or a campaign is a deliberate campaign and stays one.
+ */
+const isAiTag = (utm: Utm | null | undefined) => {
+  const source = utm?.source?.trim().toLowerCase();
+
+  if (!source || utm?.medium?.trim() || utm?.campaign?.trim()) {
+    return false;
+  }
+
+  return isAi(normalize(source.replace(/^https?:\/\//, "").split("/")[0] ?? ""));
+};
+
 const hasUtm = (utm: Utm | null | undefined) => {
   return (
     utm !== null &&
@@ -165,12 +212,20 @@ const hasUtm = (utm: Utm | null | undefined) => {
 };
 
 /**
- * Any utm parameter outranks the referrer host: a campaign link opened from a
+ * An AI assistant comes first, whether it shows as the referrer or only as the
+ * `utm_source` it adds to its own links.
+ *
+ * Otherwise any utm parameter outranks the referrer host: a campaign link opened from a
  * newsletter still reports whatever webmail the reader used, and the tag is the
  * deliberate answer while the host is an accident of delivery. That also covers
  * the `utm_medium=email|cpc|...` case, which cannot occur without a utm.
  */
 export function channelOf(host: string | null, utm?: Utm | null): ChannelType {
+  // Before the campaign rule, because the assistants tag their own links.
+  if ((host && isAi(host)) || isAiTag(utm)) {
+    return "ai";
+  }
+
   if (hasUtm(utm)) {
     return "campaign";
   }

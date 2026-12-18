@@ -2,7 +2,13 @@ import { eq, sql } from "drizzle-orm";
 import { events, rollupProgress } from "~/db/schema";
 import { reportsDb } from "~/shared/lib/db.server";
 import { BREAKDOWN_SCOPES, type BreakdownDimension } from "./queries.server";
-import { DAY_MS, GOALS_DIMENSION, isoDay, settledUntil } from "./rollup-window";
+import {
+  DAY_MS,
+  EXIT_PAGES_DIMENSION,
+  GOALS_DIMENSION,
+  isoDay,
+  settledUntil,
+} from "./rollup-window";
 
 /**
  * Daily totals: the write side. The tables and why their figures add up across
@@ -50,7 +56,20 @@ function breakdownSelects(wid: string, day: string) {
     where type = 'event'
     group by 4`;
 
-  return sql.join([...panels, goals], sql` union all `);
+  // Each session's last page; a session never crosses midnight, so the day
+  // holds all of it.
+  const exits = sql`
+    select ${wid}, ${EXIT_PAGES_DIMENSION}, ${day}::date, element,
+      count(*)::int, count(distinct visitor)::int
+    from (
+      select distinct on (session_id) coalesce(path, '') as element, visitor_id as visitor
+      from day_rows
+      where type = 'pageview'
+      order by session_id, created_at desc, id desc
+    ) as exits
+    group by 4`;
+
+  return sql.join([...panels, goals, exits], sql` union all `);
 }
 
 /**
@@ -88,12 +107,15 @@ async function rollUpDay(
     ),
     totals as (
       insert into daily_totals
-        (website_id, day, pageviews, visitors, sessions, bounces, duration_sum, timed_sessions)
+        (website_id, day, pageviews, visitors, sessions, bounces, duration_sum, timed_sessions,
+          scroll_sum, scrolled_views)
       select ${wid}, ${day}::date, count(*)::int, count(distinct visitor_id)::int,
         count(distinct session_id)::int,
         count(distinct session_id) filter (where is_a_bounce)::int,
         sum(duration),
-        count(distinct session_id) filter (where duration is not null)::int
+        count(distinct session_id) filter (where duration is not null)::int,
+        sum(scroll_depth),
+        count(scroll_depth)::int
       from day_rows
       where type = 'pageview'
       having count(*) > 0

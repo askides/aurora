@@ -317,4 +317,7 @@ export const durationSchema = z.object({
   wid: bounded(32).pipe(z.string().min(1)),
   vid: bounded(64).pipe(z.string().min(1)),
   duration: z.number().min(0).max(MAX_DURATION),
+  // Whole percent of the page's height seen. Optional: trackers older than the
+  // column send none, and the row keeps whatever it had.
+  scroll: z.number().int().min(0).max(100).optional(),
 });

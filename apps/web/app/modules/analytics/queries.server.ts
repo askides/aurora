@@ -1,4 +1,4 @@
-import { and, eq, gte, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, gte, lt, or, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   dailyBreakdowns,
@@ -8,9 +8,17 @@ import {
   quarterViews,
   type EventType,
 } from "~/db/schema";
+import type { FunnelStep } from "~/modules/funnels/steps";
 import { reportsDb } from "~/shared/lib/db.server";
+import type { ChartMetric } from "./chart";
 import { FILTER_SCOPES, type DimensionFilter, type FilterKey } from "./filters";
-import { GOALS_DIMENSION, isoDay, rawRanges, type RolledDays } from "./rollup-window";
+import {
+  EXIT_PAGES_DIMENSION,
+  GOALS_DIMENSION,
+  isoDay,
+  rawRanges,
+  type RolledDays,
+} from "./rollup-window";
 import { assertTimeseriesUnit, isValidTimeZone } from "./timezone";
 import type { Breakdown, Breakdowns, Statistics, TimeseriesRow } from "./types";
 
@@ -165,6 +173,7 @@ const scopedTo = (wid: string, type: EventType, filters: DateFilters) => {
 /** The column behind each filter key. */
 const FILTER_COLUMNS: Record<FilterKey, string> = {
   page: events.path.name,
+  entry_page: events.path.name,
   channel: events.channel.name,
   referrer: events.referrer_host.name,
   browser: events.browser.name,
@@ -316,6 +325,9 @@ function matching(wid: string, filters: DateFilters) {
  */
 export const BREAKDOWN_SCOPES = {
   pages: { column: events.path, unit: "views", empty: "counted" },
+  // The page a visit landed on: the path of its opening pageview, which is
+  // exactly the acquisition scope with `path` as the column.
+  entryPages: { column: events.path, unit: "sessions", empty: "counted" },
   referrers: {
     column: events.referrer_host,
     unit: "sessions",
@@ -349,7 +361,7 @@ export const BREAKDOWN_SCOPES = {
     empty: "omitted",
   },
 } satisfies {
-  [D in keyof Breakdowns]: {
+  [D in Exclude<keyof Breakdowns, "exitPages">]: {
     column: AnyPgColumn;
     unit: Breakdowns[D]["unit"];
     empty: "counted" | "omitted";
@@ -501,6 +513,55 @@ export async function getWebsiteBreakdown(
   return { unit, rows };
 }
 
+/**
+ * The page each visit ended on: the path of its last pageview inside the
+ * window, counted once per session.
+ *
+ * Not a column, so not a BREAKDOWN_SCOPES entry. "Last" is a property of the
+ * session as a whole, which ingest cannot stamp on a row without rewriting the
+ * previous one on every pageview, and that UPDATE would cost the table's
+ * HOT-update headroom (see the note on the events indexes). Read here with
+ * `DISTINCT ON`, which Postgres answers with one sort over the window's
+ * pageviews.
+ *
+ * A visit still running when the window closes ends, for this panel, on the
+ * last page it had read by then: the window is all the query can see.
+ */
+export async function getWebsiteExitPages(
+  wid: string,
+  filters: DateFilters = {},
+): Promise<Breakdown<"sessions">> {
+  const split = rollupSplit(filters);
+
+  const result = await reportsDb.execute<{ element: string; count: number; unique: number }>(sql`
+    ${
+      split
+        ? rolledExits(wid, split)
+        : sql`
+    with exits as (
+      select distinct on (${events.session_id})
+        coalesce(${events.path}, '') as element,
+        ${events.visitor_id} as visitor
+      from ${events}
+      where ${scopedTo(wid, "pageview", filters)}
+      order by ${events.session_id}, ${events.created_at} desc, ${events.id} desc
+    )
+    select element, count(*)::int as count, count(distinct visitor)::int as "unique"
+    from exits
+    group by 1
+    order by count(*) desc, 1 asc
+    limit ${BREAKDOWN_LIMIT}`
+    }
+  `);
+
+  return {
+    unit: "sessions",
+    rows: result.rows.map((row) => {
+      return { element: row.element, count: Number(row.count), unique: Number(row.unique) };
+    }),
+  };
+}
+
 /** What one goal earned in one currency. Never merged with another currency. */
 export type EventRevenue = { currency: string; total: number };
 
@@ -611,6 +672,170 @@ export async function getWebsiteCustomEvents(
   });
 }
 
+/** One step of a funnel as counted: how many visits reached it, in order. */
+export type FunnelStepCount = { sessions: number; visitors: number };
+
+/** A glob (`/blog/*`) as a LIKE pattern, with LIKE's own wildcards escaped. */
+function likePattern(glob: string) {
+  return glob.replace(/[\\%_]/g, "\\$&").replaceAll("*", "%");
+}
+
+function stepMatch(step: FunnelStep) {
+  return step.kind === "page"
+    ? sql`(${events.type} = 'pageview' and ${events.path} like ${likePattern(step.value)})`
+    : sql`(${events.type} = 'event' and ${events.name} = ${step.value})`;
+}
+
+/**
+ * A funnel, counted within visits: step 1 is every session that did it, and
+ * step n every session that did it *after* doing step n-1. A visit is the unit
+ * because it is the longest span the daily identifier can follow; a journey
+ * across days is not something this schema can see, by design.
+ *
+ * One CTE per step, each joining the previous step's first time per session
+ * and keeping the first matching time after it, which is what "in order"
+ * means. Every step reads the same `ev` slice: the window's rows that match
+ * any step at all, both types, already narrowed by the dashboard's filters.
+ */
+export async function getFunnelCounts(
+  wid: string,
+  steps: FunnelStep[],
+  filters: DateFilters = {},
+): Promise<FunnelStepCount[]> {
+  if (steps.length === 0) {
+    return [];
+  }
+
+  const scope = and(
+    eq(events.website_id, wid),
+    // Both types, named, so the planner still walks the
+    // (website_id, type, created_at) index as two ranges.
+    sql`${events.type} in ('pageview', 'event')`,
+    ...withinRange(filters),
+    ...matching(wid, filters),
+  );
+
+  const flags = steps.map((step, index) => {
+    return sql`${stepMatch(step)} as ${sql.identifier(`m${index}`)}`;
+  });
+
+  const ctes = steps.map((_, index) => {
+    const name = sql.identifier(`s${index}`);
+    const flag = sql.identifier(`m${index}`);
+
+    if (index === 0) {
+      return sql`${name} as (
+        select session_id, min(created_at) as at, min(visitor_id) as visitor
+        from ev where ${flag} group by session_id
+      )`;
+    }
+
+    const previous = sql.identifier(`s${index - 1}`);
+
+    return sql`${name} as (
+      select ev.session_id, min(ev.created_at) as at, min(ev.visitor_id) as visitor
+      from ev join ${previous} as p on p.session_id = ev.session_id and ev.created_at > p.at
+      where ${flag}
+      group by ev.session_id
+    )`;
+  });
+
+  const counts = steps.map((_, index) => {
+    const name = sql.identifier(`s${index}`);
+
+    return sql`select ${index}::int as step, count(*)::int as sessions,
+      count(distinct visitor)::int as visitors from ${name}`;
+  });
+
+  const result = await reportsDb.execute<{ step: number; sessions: number; visitors: number }>(sql`
+    with ev as (
+      select ${events.session_id} as session_id, ${events.created_at} as created_at,
+        ${events.visitor_id} as visitor_id, ${sql.join(flags, sql`, `)}
+      from ${events}
+      where ${scope} and (${sql.join(steps.map(stepMatch), sql` or `)})
+    ),
+    ${sql.join(ctes, sql`, `)}
+    ${sql.join(counts, sql` union all `)}
+    order by step
+  `);
+
+  const byStep = new Map(
+    result.rows.map((row) => {
+      return [Number(row.step), row];
+    }),
+  );
+
+  return steps.map((_, index) => {
+    const row = byStep.get(index);
+
+    return { sessions: Number(row?.sessions ?? 0), visitors: Number(row?.visitors ?? 0) };
+  });
+}
+
+/** How many property keys the dashboard lists, busiest first. */
+const PROPERTY_KEYS_LIMIT = 8;
+
+export type PropertyRow = { key: string; value: string; count: number; unique: number };
+
+/**
+ * The props custom events carried, as key, value and how many events reported
+ * that pair.
+ *
+ * Read with `jsonb_each_text` over the window's custom events, which the
+ * `(website_id, type, created_at)` index already narrows to; props are bounded
+ * to 24 scalar keys at ingest, so the expansion is at most 24 rows per event.
+ * Grouped by (key, value, visitor) first and counted after, for the same reason
+ * getWebsiteBreakdown is: a `count(DISTINCT …)` would switch the aggregate off
+ * hashing.
+ *
+ * Cut in SQL to the busiest keys and the top values of each, so a key holding
+ * an order id cannot serialise a row per order into the document.
+ */
+export async function getWebsiteEventProperties(
+  wid: string,
+  filters: DateFilters = {},
+): Promise<PropertyRow[]> {
+  const result = await reportsDb.execute<PropertyRow>(sql`
+    with pairs as (
+      select kv.key as key, kv.value as value, ${events.visitor_id} as visitor, count(*) as n
+      from ${events}, jsonb_each_text(${events.props}) as kv
+      where ${scopedTo(wid, "event", filters)}
+        and ${events.props} is not null
+      group by 1, 2, 3
+    ),
+    totals as (
+      select key, value, sum(n)::int as count, count(*)::int as "unique"
+      from pairs
+      group by 1, 2
+    ),
+    keys as (
+      select key from totals
+      group by 1
+      order by sum(count) desc, 1 asc
+      limit ${PROPERTY_KEYS_LIMIT}
+    ),
+    ranked as (
+      select totals.*, row_number() over (
+        partition by totals.key order by totals.count desc, totals.value asc
+      ) as rank
+      from totals join keys using (key)
+    )
+    select key, value, count, "unique"
+    from ranked
+    where rank <= ${BREAKDOWN_LIMIT}
+    order by key asc, count desc, value asc
+  `);
+
+  return result.rows.map((row) => {
+    return {
+      key: row.key,
+      value: row.value,
+      count: Number(row.count),
+      unique: Number(row.unique),
+    };
+  });
+}
+
 /**
  * The five headline figures in one pass.
  *
@@ -661,6 +886,8 @@ export async function getWebsiteStatistics(
           avgDuration: sql<
             number | null
           >`sum(${events.duration}) / nullif(count(DISTINCT ${events.session_id}) FILTER (WHERE ${events.duration} IS NOT NULL), 0)`,
+          // avg() skips the nulls, which are the views no beacon measured.
+          avgScroll: sql<number | null>`avg(${events.scroll_depth})::float8 / 100`,
         })
         .from(events)
         .where(scopedTo(wid, "pageview", filters));
@@ -676,6 +903,7 @@ export async function getWebsiteStatistics(
     // Flattened to 0, a self-hoster whose duration beacons are blocked read a
     // confident "0s" where the honest answer is "no data".
     avgDuration: row?.avgDuration ?? null,
+    avgScroll: row?.avgScroll ?? null,
   };
 }
 
@@ -715,6 +943,19 @@ function bucketAt(value: string | Date): Date {
 }
 
 /**
+ * What one bucket of the chart counts. Visitors and sessions are distinct
+ * counts per bucket, so a visit spanning two buckets is in both, which is what
+ * "active in this hour" means. Pageviews stay a plain `count(*)`: the default
+ * chart keeps the hashable aggregate, and only a chart someone switched pays for
+ * the ordered one.
+ */
+const SERIES_COUNTS: Record<ChartMetric, SQL> = {
+  pageviews: sql`count(*)`,
+  visitors: sql`count(DISTINCT ${events.visitor_id})`,
+  sessions: sql`count(DISTINCT ${events.session_id})`,
+};
+
+/**
  * Bucketed pageview counts, already padded.
  *
  * The empty buckets used to be generated in JS from a single zone offset
@@ -740,14 +981,23 @@ function bucketAt(value: string | Date): Date {
  */
 export async function getWebsiteViewsTimeSeries(
   wid: string,
-  filters: DateFilters & { start: number; end: number; unit: string; tz: string },
+  filters: DateFilters & {
+    start: number;
+    end: number;
+    unit: string;
+    tz: string;
+    metric?: ChartMetric;
+  },
 ): Promise<TimeseriesRow[]> {
+  const count = SERIES_COUNTS[filters.metric ?? "pageviews"];
   const unit = assertTimeseriesUnit(filters.unit);
   const tz = assertZoneName(filters.tz);
 
   const from = new Date(filters.start);
   const to = new Date(filters.end);
-  const split = rollupSplit(filters);
+  // Only pageviews are kept per quarter hour. Visitors and sessions are
+  // distinct counts, which do not add across the quarters of one bucket.
+  const split = (filters.metric ?? "pageviews") === "pageviews" ? rollupSplit(filters) : null;
 
   const result = await reportsDb.execute<{ ts: string | Date; count: number }>(sql`
     with counts as (${
@@ -774,7 +1024,7 @@ export async function getWebsiteViewsTimeSeries(
         : sql`
       select
         date_trunc(${unit}, ${events.created_at} AT TIME ZONE ${tz}) as ts,
-        count(*)::int as count
+        ${count}::int as count
       from ${events}
       where ${scopedTo(wid, "pageview", filters)}
       group by 1`
@@ -813,18 +1063,22 @@ function rolledStatistics(wid: string, split: Split) {
       coalesce(sum(visitors), 0)::int as "uniqueVisits",
       coalesce(sum(sessions), 0)::int as "sessions",
       coalesce(sum(bounces), 0)::int as "bounces",
-      sum(duration_sum) / nullif(sum(timed_sessions), 0) as "avgDuration"
+      sum(duration_sum) / nullif(sum(timed_sessions), 0) as "avgDuration",
+      sum(scroll_sum)::float8 / nullif(sum(scrolled_views), 0) / 100 as "avgScroll"
     from (
       select ${dailyTotals.pageviews} as pageviews, ${dailyTotals.visitors} as visitors,
         ${dailyTotals.sessions} as sessions, ${dailyTotals.bounces} as bounces,
-        ${dailyTotals.duration_sum} as duration_sum, ${dailyTotals.timed_sessions} as timed_sessions
+        ${dailyTotals.duration_sum} as duration_sum, ${dailyTotals.timed_sessions} as timed_sessions,
+        ${dailyTotals.scroll_sum} as scroll_sum, ${dailyTotals.scrolled_views} as scrolled_views
       from ${dailyTotals}
       where ${dailyTotals.website_id} = ${wid} and ${dailyTotals.day} between ${split.days}
       union all
       select count(*), count(distinct ${events.visitor_id}), count(distinct ${events.session_id}),
         count(distinct ${events.session_id}) filter (where ${events.is_a_bounce}),
         sum(${events.duration}),
-        count(distinct ${events.session_id}) filter (where ${events.duration} is not null)
+        count(distinct ${events.session_id}) filter (where ${events.duration} is not null),
+        sum(${events.scroll_depth}),
+        count(${events.scroll_depth})
       from ${events}
       where ${events.website_id} = ${wid} and ${events.type} = 'pageview' and (${split.raw})
     ) as parts
@@ -873,4 +1127,36 @@ function rolledMoney(wid: string, split: Split) {
         group by 1, 2
       ) as parts
       group by 1, 2`;
+}
+
+/**
+ * Exit pages from the daily totals plus the raw edges. A session never spans
+ * two UTC days, so its last page in the window is its last page of one day:
+ * either inside a rolled-up day or inside a raw edge, never split across both.
+ */
+function rolledExits(wid: string, split: Split) {
+  return sql`
+    select element, sum(count)::int as count, sum(visitors)::int as "unique"
+    from (
+      select ${dailyBreakdowns.value} as element, ${dailyBreakdowns.count} as count,
+        ${dailyBreakdowns.visitors} as visitors
+      from ${dailyBreakdowns}
+      where ${dailyBreakdowns.website_id} = ${wid}
+        and ${dailyBreakdowns.dimension} = ${EXIT_PAGES_DIMENSION}
+        and ${dailyBreakdowns.day} between ${split.days}
+      union all
+      select element, count(*), count(distinct visitor)
+      from (
+        select distinct on (${events.session_id})
+          coalesce(${events.path}, '') as element,
+          ${events.visitor_id} as visitor
+        from ${events}
+        where ${events.website_id} = ${wid} and ${events.type} = 'pageview' and (${split.raw})
+        order by ${events.session_id}, ${events.created_at} desc, ${events.id} desc
+      ) as exits
+      group by 1
+    ) as parts
+    group by 1
+    order by sum(count) desc, 1 asc
+    limit ${BREAKDOWN_LIMIT}`;
 }

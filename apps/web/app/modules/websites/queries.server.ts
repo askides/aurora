@@ -1,12 +1,21 @@
-import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { events, websites, type Website } from "~/db/schema";
+import { and, asc, eq, getTableColumns, gte, inArray, lt, or, sql } from "drizzle-orm";
+import { events, websiteMembers, websites, type Website } from "~/db/schema";
+import type { SiteRole } from "~/modules/teams/roles";
 import { db, reportsDb } from "~/shared/lib/db.server";
 
+/** The sites `uid` owns and the ones shared with them, each with their role on it. */
 export function getUserWebsites(uid: string) {
   return db
-    .select()
+    .select({
+      ...getTableColumns(websites),
+      role: sql<SiteRole>`coalesce(${websiteMembers.role}, 'owner')`.as("role"),
+    })
     .from(websites)
-    .where(eq(websites.user_id, uid))
+    .leftJoin(
+      websiteMembers,
+      and(eq(websiteMembers.website_id, websites.id), eq(websiteMembers.user_id, uid)),
+    )
+    .where(or(eq(websites.user_id, uid), eq(websiteMembers.user_id, uid)))
     .orderBy(asc(websites.created_at));
 }
 
@@ -16,6 +25,7 @@ export const OVERVIEW_DAYS = 7;
 const DAY_MS = 86_400_000;
 
 export type WebsiteOverview = Website & {
+  role: SiteRole;
   views: number;
   visitors: number;
   /**
@@ -187,7 +197,13 @@ export async function createWebsite(data: {
 
 export async function updateWebsite(
   wid: string,
-  data: Partial<{ name: string; url: string; is_public: boolean }>,
+  data: Partial<{
+    name: string;
+    url: string;
+    is_public: boolean;
+    excluded_ips: string[];
+    excluded_paths: string[];
+  }>,
 ) {
   const [website] = await db.update(websites).set(data).where(eq(websites.id, wid)).returning();
 

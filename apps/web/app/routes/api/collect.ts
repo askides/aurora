@@ -9,12 +9,13 @@ import {
   preflight,
   serverError,
 } from "~/modules/ingest/cors.server";
+import { ipExcluded, pathExcluded } from "~/modules/ingest/exclusions.server";
 import { country } from "~/modules/ingest/geo.server";
 import { collectSchema, readPayload } from "~/modules/ingest/payload.server";
 import { rateLimit } from "~/modules/ingest/ratelimit.server";
 import { acquisition, urlHost } from "~/modules/ingest/referrer.server";
 import { isBot, parseUserAgent, screenClass } from "~/modules/ingest/ua.server";
-import { SESSION_WINDOW_MS, clientKey, visitorId } from "~/modules/ingest/visitor.server";
+import { SESSION_WINDOW_MS, clientIp, clientKey, visitorId } from "~/modules/ingest/visitor.server";
 import { getWebsite } from "~/modules/websites/queries.server";
 import { db } from "~/shared/lib/db.server";
 import { isUniqueViolation } from "~/shared/lib/pg-errors.server";
@@ -130,6 +131,15 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (origin && !originAllowed(origin, website.url)) {
     return corsJson({ message: "Forbidden" }, 403, origin);
+  }
+
+  // The owner asked not to count this: answered like a crawler, with nothing
+  // written and nothing to tell the page apart from a recorded hit.
+  if (
+    ipExcluded(clientIp(request.headers), website.excluded_ips) ||
+    pathExcluded(payload.path, website.excluded_paths)
+  ) {
+    return corsNoContent(origin);
   }
 
   const isPageview = payload.type === "pageview";
