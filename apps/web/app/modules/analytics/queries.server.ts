@@ -110,6 +110,7 @@ const scopedTo = (wid: string, type: EventType, filters: DateFilters) => {
 /** The column behind each filter key. */
 const FILTER_COLUMNS: Record<FilterKey, string> = {
   page: events.path.name,
+  entry_page: events.path.name,
   channel: events.channel.name,
   referrer: events.referrer_host.name,
   browser: events.browser.name,
@@ -261,6 +262,9 @@ function matching(wid: string, filters: DateFilters) {
  */
 const BREAKDOWN_SCOPES = {
   pages: { column: events.path, unit: "views", empty: "counted" },
+  // The page a visit landed on: the path of its opening pageview, which is
+  // exactly the acquisition scope with `path` as the column.
+  entryPages: { column: events.path, unit: "sessions", empty: "counted" },
   referrers: {
     column: events.referrer_host,
     unit: "sessions",
@@ -294,7 +298,7 @@ const BREAKDOWN_SCOPES = {
     empty: "omitted",
   },
 } satisfies {
-  [D in keyof Breakdowns]: {
+  [D in Exclude<keyof Breakdowns, "exitPages">]: {
     column: AnyPgColumn;
     unit: Breakdowns[D]["unit"];
     empty: "counted" | "omitted";
@@ -402,6 +406,48 @@ export async function getWebsiteBreakdown(
     .limit(BREAKDOWN_LIMIT);
 
   return { unit, rows };
+}
+
+/**
+ * The page each visit ended on: the path of its last pageview inside the
+ * window, counted once per session.
+ *
+ * Not a column, so not a BREAKDOWN_SCOPES entry. "Last" is a property of the
+ * session as a whole, which ingest cannot stamp on a row without rewriting the
+ * previous one on every pageview, and that UPDATE would cost the table's
+ * HOT-update headroom (see the note on the events indexes). Read here with
+ * `DISTINCT ON`, which Postgres answers with one sort over the window's
+ * pageviews.
+ *
+ * A visit still running when the window closes ends, for this panel, on the
+ * last page it had read by then: the window is all the query can see.
+ */
+export async function getWebsiteExitPages(
+  wid: string,
+  filters: DateFilters = {},
+): Promise<Breakdown<"sessions">> {
+  const result = await db.execute<{ element: string; count: number; unique: number }>(sql`
+    with exits as (
+      select distinct on (${events.session_id})
+        coalesce(${events.path}, '') as element,
+        ${events.visitor_id} as visitor
+      from ${events}
+      where ${scopedTo(wid, "pageview", filters)}
+      order by ${events.session_id}, ${events.created_at} desc, ${events.id} desc
+    )
+    select element, count(*)::int as count, count(distinct visitor)::int as "unique"
+    from exits
+    group by 1
+    order by count(*) desc, 1 asc
+    limit ${BREAKDOWN_LIMIT}
+  `);
+
+  return {
+    unit: "sessions",
+    rows: result.rows.map((row) => {
+      return { element: row.element, count: Number(row.count), unique: Number(row.unique) };
+    }),
+  };
 }
 
 /** What one goal earned in one currency. Never merged with another currency. */

@@ -95,6 +95,10 @@ const SOURCES_HINT =
   "Where visits came from, counted once each at the pageview that started them — acquisition is a fact about an arrival, not about every page read afterwards. Channel buckets the same arrivals five ways: campaign whenever the link carried utm parameters, then search, social and referral by the referring host, and direct when there was no referrer to read. 'No referrer' on the Referrers tab is that same last group plus any campaign link that arrived without one, which is why the two tabs do not add up the same way. Read Direct as 'no referrer was readable', not as 'typed the address'. A visit also starts fresh after half an hour of inactivity and again at midnight UTC, and someone who then carries on through a link inside the site opens one whose referrer is the site's own previous page — which is discarded as a self-referral. The half-hour restart keeps whatever acquired the visit it continues instead of becoming Direct, so that source is counted twice for the one visit. The midnight restart cannot: the identifier a visit is tracked by rotates then, so there is nothing left to carry it from, and those land in Direct and in 'No referrer' alongside the real arrivals. One consequence to read the Sessions column with: it counts visits that *started* inside this range, while the Sessions tile counts every visit that was active in it — so a visit already running when the range opened is counted by the tile and listed nowhere here, and these rows will always total slightly less than it. " +
   BAR_BASIS_HINT;
 
+const PAGES_HINT =
+  "Top counts every view of a page. Entry counts visits by the page they started on, and Exit by the last page they read inside this range, so a visit still running when the range ends counts its latest page as the exit. Clicking an entry page keeps every page of the visits that started there. " +
+  BAR_BASIS_HINT;
+
 const CAMPAIGNS_HINT =
   "The utm parameters on the link a visit arrived through, counted once per visit. Only the pageview that opened the visit is read, so a parameter picked up from a link inside the site is not an acquisition and is not counted here. Visits that carried no utm parameter are not listed at all — the absence of a campaign is not an unidentified one, and on a typical site it would be every row's worth of traffic sitting in a single row above them. What share of visits arrived through a campaign is the Campaign row under Sources, where it has a denominator. Like the Sources card, the Sessions column here counts visits that started inside this range rather than every visit active in it, so it does not reconcile with the Sessions tile. " +
   BAR_BASIS_HINT;
@@ -284,17 +288,39 @@ export function AnalyticsDashboard({ data }: { data: DashboardData }) {
         <TimeseriesChart data={series} unit={data.unit} />
 
         <div className="grid gap-4 lg:grid-cols-2">
+          {/* Top pages count views; entry and exit pages count visits, once
+              each, at the page they started or ended on. The column header
+              follows each tab's own unit. */}
           <BreakdownPanel
             onFilter={onFilter}
             title="Pages"
-            hint={BAR_BASIS_HINT}
+            hint={PAGES_HINT}
             tabs={[
               {
                 value: "pages",
-                label: "Pages",
+                label: "Top",
+                column: "Page",
                 kind: "page",
                 filter: "page",
                 ...breakdowns.pages,
+              },
+              {
+                value: "entry-pages",
+                label: "Entry",
+                column: "Page",
+                kind: "page",
+                filter: "entry_page",
+                ...breakdowns.entryPages,
+              },
+              {
+                value: "exit-pages",
+                label: "Exit",
+                kind: "page",
+                column: "Page",
+                // No filter: "ended here" needs the whole visit before it can
+                // be answered, which a row predicate cannot ask, and filtering
+                // by the page instead would answer a different question.
+                ...breakdowns.exitPages,
               },
             ]}
           />

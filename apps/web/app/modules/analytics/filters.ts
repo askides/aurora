@@ -26,6 +26,7 @@ export type FilterScope = "view" | "session";
 
 export const FILTER_KEYS = [
   "page",
+  "entry_page",
   "channel",
   "referrer",
   "browser",
@@ -44,6 +45,9 @@ export type FilterKey = (typeof FILTER_KEYS)[number];
 
 export const FILTER_SCOPES: Record<FilterKey, FilterScope> = {
   page: "view",
+  // The landing page belongs to the visit, like its referrer: a filter on it
+  // keeps every page of the visits that started there.
+  entry_page: "session",
   channel: "session",
   referrer: "session",
   browser: "view",
@@ -61,6 +65,7 @@ export const FILTER_SCOPES: Record<FilterKey, FilterScope> = {
 /** What the chip bar calls each dimension. */
 export const FILTER_LABELS: Record<FilterKey, string> = {
   page: "Page",
+  entry_page: "Entry page",
   channel: "Channel",
   referrer: "Referrer",
   browser: "Browser",

@@ -76,6 +76,8 @@ export type BreakdownTab = {
   value: string;
   label: string;
   kind: BreakdownKind;
+  /** The first column's header, when it is not the tab's label. */
+  column?: string;
   /** The dashboard filter a click on one of this tab's rows adds. */
   filter?: FilterKey;
 } & Breakdown;
@@ -368,7 +370,7 @@ function BreakdownList({
       <div className="min-h-56">
         <table className="w-full table-fixed text-sm">
           <PanelCaption>{name}</PanelCaption>
-          <PanelColumns label={tab.label} count={unit.column} />
+          <PanelColumns label={tab.column ?? tab.label} count={unit.column} />
           <tbody>
             {visible.map((row) => {
               return (

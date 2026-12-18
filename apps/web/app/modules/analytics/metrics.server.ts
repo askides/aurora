@@ -4,6 +4,7 @@ import {
   BREAKDOWN_DIMENSIONS,
   getWebsiteBreakdown,
   getWebsiteCustomEvents,
+  getWebsiteExitPages,
   getWebsiteStatistics,
   getWebsiteViewsTimeSeries,
   type CustomEventRow,
@@ -73,18 +74,21 @@ export async function timeseries(
  * column header gets to decide what the numbers are.
  */
 export async function breakdowns(wid: string, filters: Window): Promise<Breakdowns> {
-  const panels = await Promise.all(
-    BREAKDOWN_DIMENSIONS.map(async (dimension) => {
-      const panel = await getWebsiteBreakdown(wid, dimension, filters);
+  const [panels, exitPages] = await Promise.all([
+    Promise.all(
+      BREAKDOWN_DIMENSIONS.map(async (dimension) => {
+        const panel = await getWebsiteBreakdown(wid, dimension, filters);
 
-      return [
-        dimension,
-        dimension === "locales" ? { ...panel, rows: panel.rows.map(toLocaleName) } : panel,
-      ] as const;
-    }),
-  );
+        return [
+          dimension,
+          dimension === "locales" ? { ...panel, rows: panel.rows.map(toLocaleName) } : panel,
+        ] as const;
+      }),
+    ),
+    getWebsiteExitPages(wid, filters),
+  ]);
 
-  return Object.fromEntries(panels) as Breakdowns;
+  return { ...Object.fromEntries(panels), exitPages } as Breakdowns;
 }
 
 /**
