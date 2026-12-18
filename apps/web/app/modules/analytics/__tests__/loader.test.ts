@@ -506,6 +506,33 @@ describe("loadDashboard", () => {
     expect(data.unit).toBe("day");
   });
 
+  it("answers a range that ran past the statement timeout with a 503 that says so", async () => {
+    // How drizzle delivers it: pg's error, one `cause` down.
+    vi.mocked(metrics.breakdowns).mockRejectedValue(
+      new Error("Failed query", {
+        cause: Object.assign(new Error("canceling statement due to statement timeout"), {
+          code: "57014",
+        }),
+      }),
+    );
+
+    const failure = await loadDashboard("wid", url("?range=LAST_30_DAYS")).catch((error) => {
+      return error;
+    });
+
+    expect(failure).toBeInstanceOf(Response);
+    expect(failure.status).toBe(503);
+    expect(failure.statusText).toMatch(/shorter/);
+  });
+
+  it("lets any other query failure through untouched", async () => {
+    const broken = new Error("connection terminated");
+
+    vi.mocked(metrics.breakdowns).mockRejectedValue(broken);
+
+    await expect(loadDashboard("wid", url("?range=LAST_30_DAYS"))).rejects.toBe(broken);
+  });
+
   it("asks for the previous window as well, so every figure can be a change", async () => {
     const { from, to } = await loadDashboard("wid", url("?range=LAST_7_DAYS"));
 

@@ -2,7 +2,7 @@ import { and, eq, gte, lt, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { events, type EventType } from "~/db/schema";
 import type { FunnelStep } from "~/modules/funnels/steps";
-import { db } from "~/shared/lib/db.server";
+import { reportsDb } from "~/shared/lib/db.server";
 import type { ChartMetric } from "./chart";
 import { FILTER_SCOPES, type DimensionFilter, type FilterKey } from "./filters";
 import { assertTimeseriesUnit, isValidTimeZone } from "./timezone";
@@ -355,7 +355,7 @@ export async function getWebsiteBreakdown(
 ): Promise<Breakdown> {
   const { column, unit, empty } = BREAKDOWN_SCOPES[dimension];
 
-  const perVisitor = db
+  const perVisitor = reportsDb
     .select({
       // Null is an answer, not a missing row, wherever `empty` says so: no
       // referrer means a visit that arrived without one, no country means a
@@ -390,7 +390,7 @@ export async function getWebsiteBreakdown(
     .groupBy(sql`1, 2`)
     .as("per_visitor");
 
-  const rows = await db
+  const rows = await reportsDb
     .select({
       element: perVisitor.element,
       count: sql<number>`sum(${perVisitor.count})::int`,
@@ -428,7 +428,7 @@ export async function getWebsiteExitPages(
   wid: string,
   filters: DateFilters = {},
 ): Promise<Breakdown<"sessions">> {
-  const result = await db.execute<{ element: string; count: number; unique: number }>(sql`
+  const result = await reportsDb.execute<{ element: string; count: number; unique: number }>(sql`
     with exits as (
       select distinct on (${events.session_id})
         coalesce(${events.path}, '') as element,
@@ -489,7 +489,7 @@ export async function getWebsiteCustomEvents(
 ): Promise<CustomEventRow[]> {
   const scope = scopedTo(wid, "event", filters);
 
-  const result = await db.execute<{
+  const result = await reportsDb.execute<{
     name: string;
     count: number;
     unique: number;
@@ -628,7 +628,7 @@ export async function getFunnelCounts(
       count(distinct visitor)::int as visitors from ${name}`;
   });
 
-  const result = await db.execute<{ step: number; sessions: number; visitors: number }>(sql`
+  const result = await reportsDb.execute<{ step: number; sessions: number; visitors: number }>(sql`
     with ev as (
       select ${events.session_id} as session_id, ${events.created_at} as created_at,
         ${events.visitor_id} as visitor_id, ${sql.join(flags, sql`, `)}
@@ -676,7 +676,7 @@ export async function getWebsiteEventProperties(
   wid: string,
   filters: DateFilters = {},
 ): Promise<PropertyRow[]> {
-  const result = await db.execute<PropertyRow>(sql`
+  const result = await reportsDb.execute<PropertyRow>(sql`
     with pairs as (
       select kv.key as key, kv.value as value, ${events.visitor_id} as visitor, count(*) as n
       from ${events}, jsonb_each_text(${events.props}) as kv
@@ -752,7 +752,7 @@ export async function getWebsiteStatistics(
   wid: string,
   filters: DateFilters = {},
 ): Promise<Statistics> {
-  const [row] = await db
+  const [row] = await reportsDb
     .select({
       visits: sql<number>`count(*)::int`,
       uniqueVisits: sql<number>`count(DISTINCT ${events.visitor_id})::int`,
@@ -873,7 +873,7 @@ export async function getWebsiteViewsTimeSeries(
   const from = new Date(filters.start);
   const to = new Date(filters.end);
 
-  const result = await db.execute<{ ts: string | Date; count: number }>(sql`
+  const result = await reportsDb.execute<{ ts: string | Date; count: number }>(sql`
     with counts as (
       select
         date_trunc(${unit}, ${events.created_at} AT TIME ZONE ${tz}) as ts,

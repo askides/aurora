@@ -251,7 +251,8 @@ e2e("a beacon's whole journey", () => {
 
   afterAll(async () => {
     try {
-      await database?.db.$client.end();
+      // Both pools: the metrics below read through the reports one.
+      await Promise.all([database?.db.$client.end(), database?.reportsDb.$client.end()]);
     } finally {
       if (admin) {
         await drop();

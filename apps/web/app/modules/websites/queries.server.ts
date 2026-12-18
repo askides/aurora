@@ -1,7 +1,7 @@
 import { and, asc, eq, getTableColumns, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { events, websiteMembers, websites, type Website } from "~/db/schema";
 import type { SiteRole } from "~/modules/teams/roles";
-import { db } from "~/shared/lib/db.server";
+import { db, reportsDb } from "~/shared/lib/db.server";
 
 /** The sites `uid` owns and the ones shared with them, each with their role on it. */
 export function getUserWebsites(uid: string) {
@@ -92,7 +92,7 @@ export async function getUserWebsitesOverview(uid: string): Promise<WebsiteOverv
     lt(events.created_at, now),
   );
 
-  const result = await db.execute<{
+  const result = await reportsDb.execute<{
     website_id: string;
     bucket: number | null;
     is_total: number;

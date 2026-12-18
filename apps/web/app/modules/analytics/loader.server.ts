@@ -1,5 +1,6 @@
 import { addRows, addSeries, addStatistics } from "~/modules/imports/merge";
 import { importedFor, type ImportedWindow } from "~/modules/imports/queries.server";
+import { isQueryTimeout } from "~/shared/lib/pg-errors.server";
 import { chartMetricOf, comparesPrevious } from "./chart";
 import { parseFilters } from "./filters";
 import * as metrics from "./metrics.server";
@@ -331,7 +332,19 @@ export async function loadDashboard(wid: string, url: URL) {
       metrics.eventProperties(wid, window),
       metrics.funnels(wid, window),
       getAnnotations(wid, window),
-    ]);
+    ]).catch((error: unknown) => {
+      // The reports pool bounds every statement (see db.server). Past the bound
+      // the answer is "this range is too much for now", which the reader can act
+      // on, and not the generic failure page, which reads as an outage.
+      if (isQueryTimeout(error)) {
+        throw new Response(null, {
+          status: 503,
+          statusText: "This range has too many events to load in time. Try a shorter one.",
+        });
+      }
+
+      throw error;
+    });
 
   return {
     range: filters.range,
