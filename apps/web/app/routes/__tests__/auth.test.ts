@@ -18,11 +18,16 @@ vi.mock("~/modules/auth/session.server", () => {
   };
 });
 
-const { signInSchema } = await import("../signin");
+const { signInSchema, action: signinAction } = await import("../signin");
 const { signupSchema, action: signupAction } = await import("../signup");
 const { accountSchema } = await import("../account");
 const { createUser, getUserByEmail } = await import("~/modules/auth/queries.server");
 const { websiteSchema } = await import("~/modules/websites/components/website-form");
+const { authLimiter } = await import("~/modules/auth/attempts.server");
+
+beforeEach(() => {
+  authLimiter.reset();
+});
 
 describe("signInSchema", () => {
   it("accepts a well formed credential pair", () => {
@@ -169,5 +174,49 @@ describe("websiteSchema", () => {
     ).toBe(true);
 
     expect(websiteSchema.safeParse({ name: "", url: "x", is_public: true }).success).toBe(false);
+  });
+});
+
+function signinForm(ip: string) {
+  return {
+    request: new Request("https://aurora.test/signin", {
+      method: "POST",
+      headers: { "x-real-ip": ip },
+      body: new URLSearchParams({ email: "a@b.com", password: "wrong-password" }),
+    }),
+    params: {},
+    context: {},
+  } as unknown as Parameters<typeof signinAction>[0];
+}
+
+/** Password guessing has to cost something, and bcrypt should not be the only cost. */
+describe("POST /signin attempt limit", () => {
+  beforeEach(() => {
+    vi.mocked(getUserByEmail).mockReset().mockResolvedValue(null);
+  });
+
+  it("answers 429 once one client has used its attempts", async () => {
+    for (let i = 0; i < 10; i++) {
+      await expect(signinAction(signinForm("203.0.113.7"))).resolves.toEqual({
+        error: "Invalid email or password.",
+      });
+    }
+
+    const limited = (await signinAction(signinForm("203.0.113.7"))) as unknown as {
+      init: { status: number };
+    };
+
+    expect(limited.init.status).toBe(429);
+    expect(getUserByEmail).toHaveBeenCalledTimes(10);
+  });
+
+  it("keeps each client's attempts separate", async () => {
+    for (let i = 0; i < 10; i++) {
+      await signinAction(signinForm("203.0.113.7"));
+    }
+
+    await expect(signinAction(signinForm("198.51.100.4"))).resolves.toEqual({
+      error: "Invalid email or password.",
+    });
   });
 });

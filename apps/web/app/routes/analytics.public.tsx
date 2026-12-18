@@ -17,6 +17,19 @@ export const meta = () => {
 };
 
 /**
+ * A shared dashboard is read-only and meant to be shown to others, so it can be
+ * embedded in another site's page. Everything else the app sends is kept.
+ */
+export const headers: Route.HeadersFunction = ({ parentHeaders }) => {
+  const embeddable = new Headers(parentHeaders);
+
+  embeddable.delete("Content-Security-Policy");
+  embeddable.delete("X-Frame-Options");
+
+  return embeddable;
+};
+
+/**
  * Public read-only dashboard. requireWebsiteAccess allows anonymous access only
  * when the website is flagged public, so the route needs no isPublic prop
  * threading — the check happens before anything renders.
