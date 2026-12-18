@@ -1,7 +1,7 @@
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { events, type EventType } from "~/db/schema";
-import { db } from "~/shared/lib/db.server";
+import { reportsDb } from "~/shared/lib/db.server";
 import { assertTimeseriesUnit, isValidTimeZone } from "./timezone";
 import type { Breakdown, Breakdowns, Statistics, TimeseriesRow } from "./types";
 
@@ -246,7 +246,7 @@ export async function getWebsiteBreakdown(
 ): Promise<Breakdown> {
   const { column, unit, empty } = BREAKDOWN_SCOPES[dimension];
 
-  const perVisitor = db
+  const perVisitor = reportsDb
     .select({
       // Null is an answer, not a missing row, wherever `empty` says so: no
       // referrer means a visit that arrived without one, no country means a
@@ -281,7 +281,7 @@ export async function getWebsiteBreakdown(
     .groupBy(sql`1, 2`)
     .as("per_visitor");
 
-  const rows = await db
+  const rows = await reportsDb
     .select({
       element: perVisitor.element,
       count: sql<number>`sum(${perVisitor.count})::int`,
@@ -338,7 +338,7 @@ export async function getWebsiteCustomEvents(
 ): Promise<CustomEventRow[]> {
   const scope = scopedTo(wid, "event", filters);
 
-  const result = await db.execute<{
+  const result = await reportsDb.execute<{
     name: string;
     count: number;
     unique: number;
@@ -437,7 +437,7 @@ export async function getWebsiteStatistics(
   wid: string,
   filters: DateFilters = {},
 ): Promise<Statistics> {
-  const [row] = await db
+  const [row] = await reportsDb
     .select({
       visits: sql<number>`count(*)::int`,
       uniqueVisits: sql<number>`count(DISTINCT ${events.visitor_id})::int`,
@@ -535,7 +535,7 @@ export async function getWebsiteViewsTimeSeries(
   const from = new Date(filters.start);
   const to = new Date(filters.end);
 
-  const result = await db.execute<{ ts: string | Date; count: number }>(sql`
+  const result = await reportsDb.execute<{ ts: string | Date; count: number }>(sql`
     with counts as (
       select
         date_trunc(${unit}, ${events.created_at} AT TIME ZONE ${tz}) as ts,

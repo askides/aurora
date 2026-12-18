@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { events, websites, type Website } from "~/db/schema";
-import { db } from "~/shared/lib/db.server";
+import { db, reportsDb } from "~/shared/lib/db.server";
 
 export function getUserWebsites(uid: string) {
   return db
@@ -82,7 +82,7 @@ export async function getUserWebsitesOverview(uid: string): Promise<WebsiteOverv
     lt(events.created_at, now),
   );
 
-  const result = await db.execute<{
+  const result = await reportsDb.execute<{
     website_id: string;
     bucket: number | null;
     is_total: number;

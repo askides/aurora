@@ -1,3 +1,4 @@
+import { isQueryTimeout } from "~/shared/lib/pg-errors.server";
 import * as metrics from "./metrics.server";
 // Straight from the query layer rather than through metrics: it is the module
 // that hands `tz` to Postgres, so the rule the loader turns into a 400 and the
@@ -247,7 +248,19 @@ export async function loadDashboard(wid: string, url: URL) {
     metrics.timeseries(wid, { ...window, unit: filters.unit, tz: filters.tz }),
     metrics.breakdowns(wid, window),
     metrics.customEvents(wid, window),
-  ]);
+  ]).catch((error: unknown) => {
+    // The reports pool bounds every statement (see db.server). Past the bound
+    // the answer is "this range is too much for now", which the reader can act
+    // on, and not the generic failure page, which reads as an outage.
+    if (isQueryTimeout(error)) {
+      throw new Response(null, {
+        status: 503,
+        statusText: "This range has too many events to load in time. Try a shorter one.",
+      });
+    }
+
+    throw error;
+  });
 
   return {
     range: filters.range,
