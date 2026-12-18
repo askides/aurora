@@ -3,6 +3,8 @@ import { useEffect } from "react";
 import { Form, redirect, useNavigation, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { z } from "zod";
+import { ApiKeysCard } from "~/modules/api/components/api-keys-card";
+import { createKey, listKeys, MAX_KEYS, revokeKey } from "~/modules/api/keys.server";
 import { updateUser } from "~/modules/auth/queries.server";
 import { requireUser, userSessionCookie } from "~/modules/auth/session.server";
 import {
@@ -37,12 +39,36 @@ export const accountSchema = z.object({
 });
 
 export async function loader({ request }: Route.LoaderArgs) {
-  return { user: await requireUser(request) };
+  const user = await requireUser(request);
+
+  return { user, keys: await listKeys(user.id), origin: new URL(request.url).origin };
 }
 
 export async function action({ request }: Route.ActionArgs) {
   const user = await requireUser(request);
   const formData = await request.formData();
+
+  if (formData.get("intent") === "create-key") {
+    const name = String(formData.get("name") ?? "")
+      .trim()
+      .slice(0, 80);
+
+    if (!name) {
+      return { error: "Give the key a name." };
+    }
+
+    if ((await listKeys(user.id)).length >= MAX_KEYS) {
+      return { error: `You can have at most ${MAX_KEYS} keys. Revoke one first.` };
+    }
+
+    return { key: await createKey(user.id, name) };
+  }
+
+  if (formData.get("intent") === "revoke-key") {
+    await revokeKey(user.id, String(formData.get("id") ?? ""));
+
+    return { revoked: true };
+  }
 
   const password = String(formData.get("password") ?? "");
 
@@ -84,7 +110,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function Account({ loaderData, actionData }: Route.ComponentProps) {
-  const { user } = loaderData;
+  const { user, keys, origin } = loaderData;
   const navigation = useNavigation();
   const isSubmitting = navigation.state === "submitting";
   const [searchParams, setSearchParams] = useSearchParams();
@@ -201,6 +227,8 @@ export default function Account({ loaderData, actionData }: Route.ComponentProps
           </Button>
         </div>
       </Form>
+
+      <ApiKeysCard keys={keys} origin={origin} />
     </Page>
   );
 }

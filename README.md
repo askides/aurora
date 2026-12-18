@@ -127,6 +127,22 @@ what moved the numbers.
 Any site can be flagged public, which exposes its dashboard read-only at
 `/websites/:id/s/analytics` without a login.
 
+## Stats API
+
+Create a key under Account, then send it as a bearer token:
+
+```sh
+curl -H "Authorization: Bearer aur_..." https://aurora.example.com/api/v1/sites
+curl -H "Authorization: Bearer aur_..." \
+  "https://aurora.example.com/api/v1/sites/<site id>/stats?range=30d&tz=Europe/Rome&country=IT"
+```
+
+`/api/v1/sites` lists your sites. `/api/v1/sites/:id/stats` returns everything
+the dashboard shows as JSON and takes the dashboard's own query parameters, so
+the query string of any dashboard URL works as is. A key reads every site its
+owner owns, is shown once when it is created, and is stored only as a hash.
+Errors are JSON too: `{"error": "..."}` with a 400, 401 or 404.
+
 ## Development
 
 Requires Node 20+ and pnpm 10.

@@ -28,5 +28,9 @@ export default [
   // handed to a third-party origin in the first place.
   route("collect/duration", "routes/api/collect.duration.ts"),
 
+  // The stats API, authenticated by an API key from the account page.
+  route("api/v1/sites", "routes/api/v1.sites.ts"),
+  route("api/v1/sites/:id/stats", "routes/api/v1.stats.ts"),
+
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;
