@@ -75,7 +75,7 @@ function signupForm(fields: Record<string, string>) {
     }),
     params: {},
     context: {},
-  };
+  } as unknown as Parameters<typeof signupAction>[0];
 }
 
 /**
