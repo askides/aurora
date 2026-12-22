@@ -58,6 +58,11 @@ WORKDIR /app/apps/web
 USER node
 
 EXPOSE 3000
+
+# Unhealthy when the server or its database stops answering. The start period
+# covers the migrations, which run before the server listens.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT:-3000}/health" || exit 1
 # Migrate, then serve. `exec` hands the shell's place to the server, so it is
 # the process that receives the container's stop signal. A failed migration
 # stops here and the container exits rather than serving a half-built schema.

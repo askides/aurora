@@ -67,6 +67,10 @@ starting it. Take a database backup first.
 
 Then open `http://localhost:3000/signup`, create an account, and add a site.
 
+`GET /health` answers 200 while the server and its database are up and 503
+otherwise, for an uptime monitor or an orchestrator. The image's own health
+check uses it, so `docker ps` shows the container as healthy or not.
+
 ## Configuration
 
 | Variable                | Required          | Description                                                                                    |
