@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/features/auth/server/queries.server", () => {
   return {
     createUser: vi.fn(),
+    getUser: vi.fn(),
     getUserByEmail: vi.fn(),
     updateUser: vi.fn(),
   };
@@ -15,13 +16,29 @@ vi.mock("~/features/auth/server/session.server", () => {
     createUserSession: vi.fn(),
     getCurrentUser: vi.fn(),
     requireUser: vi.fn(),
+    userSessionCookie: vi.fn(),
   };
 });
 
 const { signInSchema, action: signinAction } = await import("../signin");
 const { signupSchema, action: signupAction } = await import("../signup");
-const { accountSchema } = await import("~/routes/app/account");
-const { createUser, getUserByEmail } = await import("~/features/auth/server/queries.server");
+
+// The account action asks these before it reaches the profile fields.
+vi.mock("~/features/auth/server/two-factor-actions.server", () => {
+  return {
+    twoFactorAction: vi.fn(async () => {
+      return null;
+    }),
+  };
+});
+
+const { accountSchema, action: accountAction } = await import("~/routes/app/account");
+
+const { createUser, getUser, getUserByEmail, updateUser } =
+  await import("~/features/auth/server/queries.server");
+
+const { requireUser } = await import("~/features/auth/server/session.server");
+const { hash } = await import("~/features/auth/server/hash.server");
 const { websiteSchema } = await import("~/features/sites/ui/website-form");
 const { authLimiter } = await import("~/features/auth/server/attempts.server");
 
@@ -218,5 +235,65 @@ describe("POST /signin attempt limit", () => {
     await expect(signinAction(signinForm("198.51.100.4"))).resolves.toEqual({
       error: "Invalid email or password.",
     });
+  });
+});
+
+function accountForm(fields: Record<string, string>) {
+  return {
+    request: new Request("https://aurora.test/account", {
+      method: "POST",
+      body: new URLSearchParams(fields),
+    }),
+    params: {},
+    context: {},
+  } as unknown as Parameters<typeof accountAction>[0];
+}
+
+/** A session alone must not be enough to take the account over for good. */
+describe("POST /account", () => {
+  const signedIn = { id: "u1", firstname: "A", lastname: "B", email: "me@example.com" };
+  const profile = { firstname: "A", lastname: "B", email: "me@example.com" };
+  const wrong = "Enter your current password to change your email or password.";
+
+  beforeEach(() => {
+    vi.mocked(requireUser)
+      .mockReset()
+      .mockResolvedValue(signedIn as never);
+    vi.mocked(getUser)
+      .mockReset()
+      .mockResolvedValue({ ...signedIn, password: hash("current-pass")! } as never);
+    vi.mocked(updateUser)
+      .mockReset()
+      .mockResolvedValue({} as never);
+  });
+
+  it("saves a name change without the current password", async () => {
+    await expect(accountAction(accountForm({ ...profile, firstname: "Z" }))).resolves.toEqual({
+      ok: true,
+    });
+    expect(updateUser).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["an email change", { ...profile, email: "thief@example.com" }],
+    ["a password change", { ...profile, password: "new-pass-1", confirmPassword: "new-pass-1" }],
+  ])("refuses %s without the current password", async (_, fields) => {
+    await expect(accountAction(accountForm(fields))).resolves.toEqual({ error: wrong });
+    await expect(
+      accountAction(accountForm({ ...fields, currentPassword: "not-it" })),
+    ).resolves.toEqual({ error: wrong });
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it("changes the email with the current password", async () => {
+    await expect(
+      accountAction(
+        accountForm({ ...profile, email: "new@example.com", currentPassword: "current-pass" }),
+      ),
+    ).resolves.toEqual({ ok: true });
+    expect(updateUser).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({ email: "new@example.com" }),
+    );
   });
 });

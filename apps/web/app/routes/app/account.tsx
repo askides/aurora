@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { createKey, listKeys, MAX_KEYS, revokeKey } from "~/features/api-keys/server/keys.server";
 import { ApiKeysCard } from "~/features/api-keys/ui/api-keys-card";
+import { limitAuthAttempts } from "~/features/auth/server/attempts.server";
+import { verify } from "~/features/auth/server/hash.server";
 import { getUser, updateUser } from "~/features/auth/server/queries.server";
 import { requireUser, userSessionCookie } from "~/features/auth/server/session.server";
 import { twoFactorAction } from "~/features/auth/server/two-factor-actions.server";
@@ -107,6 +109,28 @@ export async function action({ request }: Route.ActionArgs) {
 
   // An empty password field means "keep the existing one".
   const { password: newPassword, ...rest } = parsed.data;
+
+  /**
+   * The email is what signs in and the password is what proves it, so changing
+   * either takes the current password. Without this, anyone holding a session
+   * (a borrowed laptop, a copied cookie) could set a new password or move the
+   * account to their own address and keep it for good. Wrong guesses count
+   * against the same per-client limit as /signin.
+   */
+  if (newPassword || rest.email !== user.email) {
+    const limited = limitAuthAttempts(request);
+
+    if (limited) {
+      return limited;
+    }
+
+    const current = await getUser(user.id);
+    const currentPassword = String(formData.get("currentPassword") ?? "");
+
+    if (!current || !currentPassword || !verify(currentPassword, current.password)) {
+      return { error: "Enter your current password to change your email or password." };
+    }
+  }
 
   const updated = await updateUser(user.id, {
     ...rest,
@@ -217,6 +241,17 @@ export default function Account({ loaderData, actionData }: Route.ComponentProps
           </CardHeader>
           <CardContent>
             <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="currentPassword">Current password</FieldLabel>
+                <Input
+                  id="currentPassword"
+                  name="currentPassword"
+                  type="password"
+                  autoComplete="current-password"
+                />
+                <FieldDescription>Needed to change your email or password.</FieldDescription>
+              </Field>
+
               <Field>
                 <FieldLabel htmlFor="password">New password</FieldLabel>
                 <Input id="password" name="password" type="password" autoComplete="new-password" />
