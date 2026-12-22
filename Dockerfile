@@ -46,8 +46,9 @@ COPY --from=prod-deps /app/apps/web/node_modules ./apps/web/node_modules
 COPY --from=build /app/apps/web/build ./apps/web/build
 COPY --from=build /app/apps/web/package.json ./apps/web/package.json
 COPY apps/web/server.mjs ./apps/web/server.mjs
-# The script that creates and upgrades the tables at start, and its migrations.
-COPY apps/web/app/platform/db/migrate.mjs ./apps/web/app/platform/db/migrate.mjs
+# The script that creates and upgrades the tables at start, with its
+# migrations, and the one an operator runs to reset a lost password.
+COPY apps/web/app/platform/db/migrate.mjs apps/web/app/platform/db/reset-password.mjs ./apps/web/app/platform/db/
 COPY apps/web/app/platform/db/migrations ./apps/web/app/platform/db/migrations
 COPY package.json pnpm-workspace.yaml ./
 
