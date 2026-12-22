@@ -89,6 +89,8 @@ describe("visitorId", () => {
 describe("configuration", () => {
   it("refuses to boot in production without a salt", async () => {
     vi.stubEnv("NODE_ENV", "production");
+    // Production also needs the address header named; see client-ip.server.ts.
+    vi.stubEnv("AURORA_IP_HEADER", "x-forwarded-for");
     vi.stubEnv("AURORA_SALT", "");
     vi.resetModules();
 
@@ -97,6 +99,7 @@ describe("configuration", () => {
 
   it("boots in production once a salt is configured", async () => {
     vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("AURORA_IP_HEADER", "x-forwarded-for");
     vi.stubEnv("AURORA_SALT", "a-configured-salt");
     vi.resetModules();
 

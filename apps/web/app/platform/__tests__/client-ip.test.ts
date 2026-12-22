@@ -62,6 +62,36 @@ describe("clientIp", () => {
     expect(configured.clientIp(headers({ "x-forwarded-for": "203.0.113.7" }))).toBe("");
   });
 
+  it("believes no header when the deployment says nothing is in front of it", async () => {
+    vi.stubEnv("AURORA_IP_HEADER", "none");
+    vi.resetModules();
+
+    const direct = await import("../client-ip.server");
+
+    expect(
+      direct.clientIp(
+        headers({
+          "cf-connecting-ip": "203.0.113.9",
+          "x-real-ip": "9.9.9.9",
+          "x-forwarded-for": "8.8.8.8",
+        }),
+      ),
+    ).toBe("");
+  });
+
+  it("refuses to start in production until the header is named", async () => {
+    vi.stubEnv("AURORA_IP_HEADER", "");
+    vi.stubEnv("NODE_ENV", "production");
+    vi.resetModules();
+
+    await expect(import("../client-ip.server")).rejects.toThrow(/AURORA_IP_HEADER is required/);
+
+    vi.stubEnv("AURORA_IP_HEADER", "none");
+    vi.resetModules();
+
+    await expect(import("../client-ip.server")).resolves.toBeDefined();
+  });
+
   it("refuses anything that is not an address", () => {
     // The value is an HMAC input and a Map key, so a caller must not be able to
     // make it an arbitrary string of arbitrary length.
