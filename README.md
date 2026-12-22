@@ -61,6 +61,10 @@ docker run -d --name aurora -p 3000:3000 \
 Images are published for `linux/amd64` and `linux/arm64`. Use `:latest` or pin a
 version (`:4`, `:4.0`, `:4.0.0`); `:edge` tracks `main` and is not stable.
 
+Aurora creates its tables the first time it starts, and brings them up to date
+whenever you start a newer version, so upgrading is pulling the new image and
+starting it. Take a database backup first.
+
 Then open `http://localhost:3000/signup`, create an account, and add a site.
 
 ## Configuration
@@ -264,6 +268,7 @@ against `AURORA_TZDATA`; move them together or neither.
 | `pnpm typecheck`  | Typecheck every workspace package                     |
 | `pnpm lint`       | oxlint                                                |
 | `pnpm format`     | oxfmt                                                 |
+| `pnpm start`      | Apply migrations, then serve the production build     |
 | `pnpm db:migrate` | Apply migrations                                      |
 | `pnpm db:seed`    | Seed sample data                                      |
 | `pnpm db:rollup`  | Build every site's daily totals now                   |

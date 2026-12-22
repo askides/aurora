@@ -13,6 +13,7 @@
     "prepare": "husky || true",
     "dev": "pnpm --filter web dev",
     "build": "pnpm -r build",
+    "start": "pnpm --filter web start",
     "test": "pnpm -r test",
     "test:e2e": "pnpm --filter web test:e2e",
     "typecheck": "pnpm -r typecheck",
