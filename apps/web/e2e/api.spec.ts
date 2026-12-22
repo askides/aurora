@@ -33,29 +33,75 @@ test.describe("stats API", () => {
     const api = await playwright.request.newContext({ baseURL: APP_URL });
     const auth = { Authorization: `Bearer ${key}` };
 
-    const sites = await api.get("/api/v1/sites", { headers: auth });
+    const sites = await api.get("/api/v2/sites", { headers: auth });
 
     expect(sites.status()).toBe(200);
     expect(await sites.json()).toEqual({
       sites: [{ id: site.id, name: site.name, url: "site.localhost", public: false }],
     });
 
-    const stats = await api.get(`/api/v1/sites/${site.id}/stats?tz=UTC`, { headers: auth });
+    const stats = await api.get(`/api/v2/sites/${site.id}/stats?tz=UTC`, { headers: auth });
 
     expect(stats.status()).toBe(200);
 
     const body = await stats.json();
 
     expect(body.site).toEqual({ id: site.id, name: site.name });
-    expect(body.stats).toMatchObject({ visits: 1, uniqueVisits: 1, sessions: 1 });
-    expect(JSON.stringify(body.breakdowns)).toContain("/pricing");
+    expect(body.window).toMatchObject({ tz: "UTC", range: "LAST_24_HOURS" });
+    expect(body.stats).toMatchObject({ pageviews: 1, visitors: 1, sessions: 1, bounce_rate: 1 });
+    expect(body.previous).toMatchObject({ pageviews: 0, bounce_rate: null });
 
-    // The same query string as the dashboard, filters included.
-    const filtered = await api.get(`/api/v1/sites/${site.id}/stats?tz=UTC&country=FR`, {
+    // Each part of the dashboard has its own address.
+    const pages = await api.get(`/api/v2/sites/${site.id}/breakdowns/pages?tz=UTC`, {
       headers: auth,
     });
 
-    expect((await filtered.json()).stats).toMatchObject({ visits: 0 });
+    expect(await pages.json()).toMatchObject({
+      dimension: "pages",
+      unit: "views",
+      rows: [{ value: "/pricing", count: 1, visitors: 1 }],
+    });
+
+    const chart = await api.get(`/api/v2/sites/${site.id}/timeseries?tz=UTC&metric=visitors`, {
+      headers: auth,
+    });
+
+    const { metric, unit, points } = await chart.json();
+
+    expect({ metric, unit }).toEqual({ metric: "visitors", unit: "hour" });
+    expect(
+      points.reduce((sum: number, point: { value: number }) => {
+        return sum + point.value;
+      }, 0),
+    ).toBe(1);
+
+    for (const part of ["goals", "funnels"]) {
+      const response = await api.get(`/api/v2/sites/${site.id}/${part}?tz=UTC`, { headers: auth });
+
+      expect(response.status(), part).toBe(200);
+      expect(await response.json(), part).toMatchObject({ [part]: [] });
+    }
+
+    // Errors are JSON, and say what would have worked.
+    const unknown = await api.get(`/api/v2/sites/${site.id}/breakdowns/nope`, { headers: auth });
+
+    expect(unknown.status()).toBe(404);
+    expect((await unknown.json()).error).toContain("entry-pages");
+
+    const badRange = await api.get(`/api/v2/sites/${site.id}/stats?range=1y`, { headers: auth });
+
+    expect(badRange.status()).toBe(400);
+    expect(await badRange.json()).toEqual({ error: "range must be 24h, 7d or 30d" });
+
+    // The same query string as the dashboard, filters included.
+    const filtered = await api.get(`/api/v2/sites/${site.id}/stats?tz=UTC&country=FR`, {
+      headers: auth,
+    });
+
+    expect((await filtered.json()).stats).toMatchObject({ pageviews: 0 });
+
+    // The old version is gone.
+    expect((await api.get("/api/v1/sites", { headers: auth })).status()).toBe(404);
 
     // The key's use shows on the account page.
     await page.reload();
@@ -64,7 +110,7 @@ test.describe("stats API", () => {
     await page.getByRole("button", { name: "Revoke the Reporting script key" }).click();
     await expect(page.getByText("Reporting script")).toHaveCount(0);
 
-    expect((await api.get("/api/v1/sites", { headers: auth })).status()).toBe(401);
+    expect((await api.get("/api/v2/sites", { headers: auth })).status()).toBe(401);
 
     await api.dispose();
   });
@@ -75,8 +121,8 @@ test.describe("stats API", () => {
     const attempts: Record<string, string>[] = [{}, { Authorization: "Bearer not-a-real-key" }];
 
     for (const headers of attempts) {
-      expect((await api.get("/api/v1/sites", { headers })).status()).toBe(401);
-      expect((await api.get(`/api/v1/sites/${site.id}/stats`, { headers })).status()).toBe(401);
+      expect((await api.get("/api/v2/sites", { headers })).status()).toBe(401);
+      expect((await api.get(`/api/v2/sites/${site.id}/stats`, { headers })).status()).toBe(401);
       expect(
         (
           await api.post("/api/mcp", { headers, data: { jsonrpc: "2.0", id: 1, method: "ping" } })
@@ -92,7 +138,7 @@ test.describe("stats API", () => {
     const key = await createKey(strangerPage, "Nosy");
     const api = await playwright.request.newContext({ baseURL: APP_URL });
 
-    const response = await api.get(`/api/v1/sites/${site.id}/stats`, {
+    const response = await api.get(`/api/v2/sites/${site.id}/stats`, {
       headers: { Authorization: `Bearer ${key}` },
     });
 

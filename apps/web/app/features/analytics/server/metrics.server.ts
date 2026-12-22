@@ -14,6 +14,8 @@ import type {
 import { getFunnels } from "~/features/funnels/server/queries.server";
 import {
   BREAKDOWN_DIMENSIONS,
+  BREAKDOWN_SCOPES,
+  type BreakdownDimension,
   getWebsiteBreakdown,
   getWebsiteCustomEvents,
   getFunnelCounts,
@@ -102,11 +104,30 @@ export async function timeseries(
  * and that travels through untouched, so nothing between the query and the
  * column header gets to decide what the numbers are.
  */
-export async function breakdowns(wid: string, filters: Window): Promise<Breakdowns> {
+/** A panel nobody asked for: its unit, and no rows. */
+function unread(dimension: BreakdownDimension): Breakdown {
+  return { unit: BREAKDOWN_SCOPES[dimension].unit, rows: [] };
+}
+
+/**
+ * Every panel, or only the ones named: a caller that shows one panel should not
+ * pay for the other fourteen. The rest come back empty.
+ */
+export async function breakdowns(
+  wid: string,
+  filters: Window,
+  only?: readonly (keyof Breakdowns)[],
+): Promise<Breakdowns> {
+  const wanted = (dimension: keyof Breakdowns) => {
+    return !only || only.includes(dimension);
+  };
+
   const [panels, exitPages] = await Promise.all([
     Promise.all(
       BREAKDOWN_DIMENSIONS.map(async (dimension) => {
-        const panel = await getWebsiteBreakdown(wid, dimension, filters);
+        const panel = wanted(dimension)
+          ? await getWebsiteBreakdown(wid, dimension, filters)
+          : unread(dimension);
 
         return [
           dimension,
@@ -114,7 +135,9 @@ export async function breakdowns(wid: string, filters: Window): Promise<Breakdow
         ] as const;
       }),
     ),
-    getWebsiteExitPages(wid, filters),
+    wanted("exitPages")
+      ? getWebsiteExitPages(wid, filters)
+      : ({ unit: "sessions", rows: [] } satisfies Breakdown<"sessions">),
   ]);
 
   return { ...Object.fromEntries(panels), exitPages } as Breakdowns;
