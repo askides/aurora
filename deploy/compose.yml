@@ -1,0 +1,66 @@
+# Aurora for self-hosting: the app, its Postgres, and Caddy in front for HTTPS.
+# docs/self-hosting.md walks through it.
+#
+#   cp .env.example .env    # then fill it in
+#   docker compose up -d
+#
+# The compose file at the repository root is for development only.
+name: aurora
+
+services:
+  aurora:
+    image: ghcr.io/askides/aurora:${AURORA_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://aurora:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/aurora
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      AURORA_SALT: ${AURORA_SALT:?set AURORA_SALT in .env}
+      # Caddy, below, replaces whatever X-Forwarded-For a client sent with the
+      # address it saw. If you put Cloudflare or another proxy in front of
+      # Caddy, name that proxy's header here instead (cf-connecting-ip).
+      AURORA_IP_HEADER: ${AURORA_IP_HEADER:-x-forwarded-for}
+      AURORA_COUNTRY_HEADER: ${AURORA_COUNTRY_HEADER:-}
+      AURORA_DISABLE_SIGNUP: ${AURORA_DISABLE_SIGNUP:-false}
+
+  postgres:
+    # Keep this at the version the Aurora release you run was tested with (the
+    # same line in the root docker-compose.yml of that release). Aurora and
+    # Postgres each carry a time zone database, and charts drawn in a zone the
+    # two disagree about come out shifted.
+    image: postgres:16.13
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: aurora
+      POSTGRES_USER: aurora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aurora -d aurora"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Terminates HTTPS and gets the certificate by itself. Ports 80 and 443 must
+  # be reachable from the internet and AURORA_DOMAIN must point at this server.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - aurora
+    command: caddy reverse-proxy --from ${AURORA_DOMAIN:?set AURORA_DOMAIN in .env} --to aurora:3000
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:
