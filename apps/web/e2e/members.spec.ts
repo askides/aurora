@@ -3,7 +3,7 @@ import { expect, test } from "./support/fixtures";
 
 /** Creates an invite link on the site's settings page and returns it. */
 async function invite(page: Page, siteId: string, label: string, role: "Viewer" | "Admin") {
-  await page.goto(`/websites/${siteId}/edit`);
+  await page.goto(`/websites/${siteId}/edit?section=members`);
   await page.getByLabel("Who the invitation is for").fill(label);
   await page.getByLabel("Role", { exact: true }).selectOption({ label: role });
   await page.getByRole("button", { name: "Create invite link" }).click();
@@ -113,7 +113,7 @@ test.describe("sharing a site", () => {
     const { page: memberPage } = await otherUser();
 
     await accept(memberPage, link, site.id);
-    await memberPage.goto(`/websites/${site.id}/edit`);
+    await memberPage.goto(`/websites/${site.id}/edit?section=members`);
 
     await memberPage.getByRole("button", { name: "Leave this site" }).click();
     await expect
@@ -160,6 +160,7 @@ test.describe("sharing a site", () => {
     // The old owner stays on as an admin.
     await expect(page.getByRole("button", { name: "Delete website" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Save changes" })).toBeVisible();
+    await page.getByRole("link", { name: "Members" }).click();
     await expect(page.getByRole("main")).toContainText(account.email);
   });
 });

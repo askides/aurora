@@ -14,7 +14,15 @@ type FunnelSummary = { id: string; name: string; steps: FunnelStep[] };
  * small form, posted to the settings route with an `intent`, so adding a
  * funnel never resubmits the site's other settings.
  */
-export function FunnelsCard({ funnels, max }: { funnels: FunnelSummary[]; max: number }) {
+export function FunnelsCard({
+  funnels,
+  max,
+  error,
+}: {
+  funnels: FunnelSummary[];
+  max: number;
+  error?: string;
+}) {
   return (
     <Card>
       <CardHeader>
@@ -85,6 +93,11 @@ export function FunnelsCard({ funnels, max }: { funnels: FunnelSummary[]; max: n
                   wildcard, as in /blog/*); anything else is the name of a goal.
                 </FieldDescription>
               </Field>
+              {error && (
+                <p role="alert" className="text-xs text-destructive">
+                  {error}
+                </p>
+              )}
               <div className="flex justify-end">
                 <Button type="submit" variant="outline">
                   Add funnel

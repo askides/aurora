@@ -2,7 +2,7 @@ import { dashboardUrl, expect, test } from "./support/fixtures";
 
 test.describe("funnels", () => {
   test("shows how many visits reached each step, in order", async ({ page, site, visitor }) => {
-    await page.goto(`/websites/${site.id}/edit`);
+    await page.goto(`/websites/${site.id}/edit?section=funnels`);
     await page.getByLabel("Name", { exact: true }).fill("Signup");
     await page.getByLabel("Steps").fill("/\n/pricing\nsignup");
     await page.getByRole("button", { name: "Add funnel" }).click();
@@ -46,7 +46,7 @@ test.describe("funnels", () => {
   });
 
   test("checks the steps and removes a funnel", async ({ page, site }) => {
-    await page.goto(`/websites/${site.id}/edit`);
+    await page.goto(`/websites/${site.id}/edit?section=funnels`);
 
     await page.getByLabel("Name", { exact: true }).fill("Too short");
     await page.getByLabel("Steps").fill("/pricing");
