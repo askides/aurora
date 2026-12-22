@@ -2,27 +2,42 @@ import { type RouteConfig, index, layout, route } from "@react-router/dev/routes
 
 export default [
   // Authenticated app shell — the layout loader is the auth gate.
-  layout("layouts/app.tsx", [
-    index("routes/websites.tsx"),
-    route("account", "routes/account.tsx"),
-    route("websites/new", "routes/websites.new.tsx"),
-    route("websites/:id/edit", "routes/websites.edit.tsx"),
-    route("websites/:id/analytics", "routes/analytics.tsx"),
+  layout("routes/app/layout.tsx", [
+    index("routes/app/websites.tsx"),
+    route("account", "routes/app/account.tsx"),
+    route("websites/new", "routes/app/websites.new.tsx"),
+    route("websites/:id/edit", "routes/app/websites.edit.tsx"),
+    route("websites/:id/analytics", "routes/app/analytics.tsx"),
   ]),
 
   // Public dashboard for websites flagged is_public.
-  route("websites/:id/s/analytics", "routes/analytics.public.tsx"),
+  route("websites/:id/s/analytics", "routes/public/analytics.public.tsx"),
 
-  route("signin", "routes/signin.tsx"),
-  route("signup", "routes/signup.tsx"),
-  route("signout", "routes/signout.tsx"),
+  // CSV of the dashboard view named by the query string. Owner, or anyone for a
+  // public site, like the dashboard itself.
+  route("websites/:id/export.csv", "routes/public/export.ts"),
+
+  // An invite to a site. Readable signed out, so it can say what it is for.
+  route("invite/:token", "routes/public/invite.tsx"),
+
+  route("signin", "routes/auth/signin.tsx"),
+  route("signin/verify", "routes/auth/signin.verify.tsx"),
+  route("signup", "routes/auth/signup.tsx"),
+  route("signout", "routes/auth/signout.tsx"),
 
   // Resource routes hit by the tracker script from third-party origins.
-  route("collect", "routes/api/collect.ts"),
+  route("collect", "routes/ingest/collect.ts"),
   // A fixed path, not `collect/:id`: the duration beacon names its view by the
   // tracker's own ephemeral token in the body, so the event id never has to be
   // handed to a third-party origin in the first place.
-  route("collect/duration", "routes/api/collect.duration.ts"),
+  route("collect/duration", "routes/ingest/collect.duration.ts"),
+
+  // The stats API, authenticated by an API key from the account page.
+  route("api/v1/sites", "routes/api/v1.sites.ts"),
+  route("api/v1/sites/:id/stats", "routes/api/v1.stats.ts"),
+
+  // The MCP server, for AI assistants, authenticated by the same API keys.
+  route("api/mcp", "routes/api/mcp.ts"),
 
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

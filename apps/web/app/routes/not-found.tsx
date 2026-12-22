@@ -1,6 +1,6 @@
 import { Link } from "react-router";
-import { Logo } from "~/shared/components/logo";
-import { Button } from "~/shared/ui/button";
+import { Logo } from "~/ui/components/logo";
+import { Button } from "~/ui/primitives/button";
 
 export const meta = () => {
   return [{ title: "Not found — Aurora" }];

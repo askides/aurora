@@ -33,3 +33,7 @@ pnpm-debug.log*
 
 # vercel
 .vercel
+
+# playwright
+test-results/
+playwright-report/

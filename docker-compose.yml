@@ -18,7 +18,7 @@ services:
     # `postgres:16` picks up whichever release the latest rebuild happened to
     # ship. Node compiles its copy in, so the two sides carry two independently
     # moving zone databases, and the dashboard reads both: JS resolves the
-    # window's boundaries (see app/modules/analytics/timezone.ts) and SQL
+    # window's boundaries (see app/features/analytics/shared/timezone.ts) and SQL
     # groups the buckets inside them. When the releases disagree about a zone the two answers
     # disagree by the offset, silently — `postgres:16` was on 2026b against
     # Node's 2026a while this was written, which puts America/Vancouver an hour

@@ -3,6 +3,22 @@
 Open, cookie-free website analytics. These are instructions for coding agents
 and the people driving them.
 
+## Where code goes
+
+`apps/web/app` is organised by feature. The readme's Layout section has the
+tree. oxlint enforces these rules, so `pnpm lint` fails when one is broken:
+
+- A route file reads the request, calls a feature and renders. Queries and
+  business logic go in a feature's `server/` folder.
+- `features/<name>/server/` is server only and every file ends in `.server.ts`.
+  `ui/` holds React components. `shared/` holds code both sides use, with no
+  Node modules and no server imports.
+- `platform/` is server plumbing that several features use. `ui/` is the design
+  system. Neither imports a feature.
+- A feature imports only the features before it in this order: auth, sites,
+  ingest, funnels, imports, analytics, api-keys, mcp.
+- A test sits in a `__tests__` folder beside the file it tests.
+
 ## Commits and pull requests
 
 - Commit messages follow Conventional Commits. The whole message is lowercase,

@@ -9,17 +9,18 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Form, Link, useLocation, useParams } from "react-router";
-import { AddWebsiteSheet } from "~/modules/websites/components/add-website-sheet";
-import { Logo } from "~/shared/components/logo";
-import { initials } from "~/shared/lib/format";
-import { Avatar, AvatarFallback } from "~/shared/ui/avatar";
+import { AddWebsiteSheet } from "~/features/sites/ui/add-website-sheet";
+import { ThemeToggle } from "~/shell/theme-toggle";
+import { Logo } from "~/ui/components/logo";
+import { initials } from "~/ui/lib/format";
+import { Avatar, AvatarFallback } from "~/ui/primitives/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "~/shared/ui/dropdown-menu";
+} from "~/ui/primitives/dropdown-menu";
 import {
   Sidebar,
   SidebarContent,
@@ -36,8 +37,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarRail,
-} from "~/shared/ui/sidebar";
-import { ThemeToggle } from "~/shell/theme-toggle";
+} from "~/ui/primitives/sidebar";
 
 export type SidebarUser = {
   firstname: string;
@@ -49,6 +49,8 @@ export type SidebarWebsite = {
   id: string;
   name: string;
   url: string;
+  /** Settings are shown only to the owner and admins. */
+  role?: "owner" | "admin" | "viewer";
 };
 
 /**
@@ -144,17 +146,19 @@ function WebsiteItem({
             </SidebarMenuSubButton>
           </SidebarMenuSubItem>
 
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton
-              size="sm"
-              isActive={pathname === settings}
-              className={SUB_ITEM}
-              render={<Link to={settings} />}
-            >
-              <Settings2 />
-              <span>Settings</span>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
+          {website.role !== "viewer" && (
+            <SidebarMenuSubItem>
+              <SidebarMenuSubButton
+                size="sm"
+                isActive={pathname === settings}
+                className={SUB_ITEM}
+                render={<Link to={settings} />}
+              >
+                <Settings2 />
+                <span>Settings</span>
+              </SidebarMenuSubButton>
+            </SidebarMenuSubItem>
+          )}
         </SidebarMenuSub>
       )}
     </SidebarMenuItem>

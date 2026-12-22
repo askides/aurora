@@ -1,7 +1,7 @@
 /**
- * The wire shapes the shipped routes accept — `collectSchema` in
- * apps/web/app/routes/collect.ts and `durationSchema` in
- * apps/web/app/routes/collect.duration.ts. Neither side can move alone.
+ * The wire shapes the shipped routes accept — `collectSchema` and
+ * `durationSchema` in apps/web/app/features/ingest/server/payload.server.ts.
+ * Neither side can move alone.
  *
  * Every optional field there is `.optional()` and not `.nullish()`, so an
  * explicit `null` is a 422 where an omitted key is fine. They carry a literal
@@ -74,6 +74,8 @@ export type DurationPayload = {
   wid: string;
   vid: string;
   duration: number;
+  /** How far down the page the visitor got, in percent of its height, 0-100. */
+  scroll?: number | undefined;
 };
 
 export type EventOptions = {

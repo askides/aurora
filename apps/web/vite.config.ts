@@ -14,7 +14,7 @@ import { defineConfig } from "vite";
  *
  * Listing them up front means the scan is complete before the first request, so
  * no mid-session re-optimization can happen. Keep in sync with the imports in
- * app/shared/ui — `grep -rhoE '@base-ui/react/[a-z-]+' app/ | sort -u`.
+ * app/ui/primitives — `grep -rhoE '@base-ui/react/[a-z-]+' app/ | sort -u`.
  */
 const baseUi = [
   "alert-dialog",
