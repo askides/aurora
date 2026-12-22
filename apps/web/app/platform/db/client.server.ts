@@ -69,6 +69,44 @@ function createPool(name: PoolName) {
   return pool;
 }
 
+/** Under Docker's ten seconds between its stop signal and its kill. */
+const SHUTDOWN_GRACE_MS = 8000;
+
+let closesOnStop = false;
+
+/**
+ * Lets the process end when it is asked to stop.
+ *
+ * react-router-serve answers SIGTERM by closing its listener and then waits for
+ * the event loop to empty, which idle database connections never let it do:
+ * `docker stop` sat out its full timeout and killed the server mid-request.
+ * Ending a pool waits for the queries in flight and takes no new ones, so the
+ * requests being answered finish and the process exits on its own. The timer
+ * is for anything else that would hold it open, and is not itself a reason to
+ * stay.
+ */
+function closePoolsOnStop(open: () => Pool[]) {
+  if (closesOnStop) {
+    return;
+  }
+
+  closesOnStop = true;
+
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    process.once(signal, () => {
+      setTimeout(() => {
+        process.exit(0);
+      }, SHUTDOWN_GRACE_MS).unref();
+
+      for (const pool of open()) {
+        pool.end().catch((error: unknown) => {
+          console.error("[db] closing a pool on shutdown failed", error);
+        });
+      }
+    });
+  }
+}
+
 type Database = NodePgDatabase<typeof schema> & { $client: Pool };
 
 const instances: Partial<Record<PoolName, Database>> = {};
@@ -92,6 +130,13 @@ function connect(name: PoolName): Database {
 
   if (process.env.NODE_ENV !== "production") {
     globalForDb.pools = { ...globalForDb.pools, [name]: pool };
+  } else {
+    // Production only: in development Vite owns the process and its signals.
+    closePoolsOnStop(() => {
+      return Object.values(instances).map((instance) => {
+        return instance.$client;
+      });
+    });
   }
 
   const instance = drizzle(pool, { schema, casing: "snake_case" });
