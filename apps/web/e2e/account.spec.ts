@@ -37,6 +37,7 @@ test.describe("account", () => {
     await expect(laptop).toHaveURL("/");
 
     await page.goto("/account");
+    await page.getByLabel("Current password").fill(account.password);
     await page.getByLabel("New password", { exact: true }).fill("a-brand-new-password");
     await page.getByLabel("Repeat new password").fill("a-brand-new-password");
     await page.getByRole("button", { name: "Save changes" }).first().click();
@@ -53,6 +54,28 @@ test.describe("account", () => {
     await expect(laptop.getByText("Invalid email or password.")).toBeVisible();
     await signIn(laptop, account.email, "a-brand-new-password");
     await expect(laptop).toHaveURL("/");
+  });
+
+  test("asks for the current password before the email or password changes", async ({
+    page,
+    account,
+  }) => {
+    await page.goto("/account");
+    await page.getByLabel("Email").fill(`moved-${account.email}`);
+    await page.getByRole("button", { name: "Save changes" }).first().click();
+    await expect(
+      page.getByText("Enter your current password to change your email or password."),
+    ).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByLabel("Email")).toHaveValue(account.email);
+
+    await page.getByLabel("Email").fill(`moved-${account.email}`);
+    await page.getByLabel("Current password").fill(account.password);
+    await page.getByRole("button", { name: "Save changes" }).first().click();
+    await expect(page.getByText("Account updated")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Email")).toHaveValue(`moved-${account.email}`);
   });
 
   test("refuses a new password that is not repeated exactly", async ({ page, account }) => {
