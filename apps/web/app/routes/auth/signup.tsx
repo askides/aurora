@@ -3,7 +3,9 @@ import { Form, Link, redirect, useNavigation } from "react-router";
 import { z } from "zod";
 import { limitAuthAttempts } from "~/features/auth/server/attempts.server";
 import { createUser, getUserByEmail } from "~/features/auth/server/queries.server";
+import { maySignUp } from "~/features/auth/server/registration.server";
 import { createUserSession, getCurrentUser } from "~/features/auth/server/session.server";
+import { inviteIsLive } from "~/features/sites/server/members.server";
 import { isUniqueViolation } from "~/platform/pg-errors.server";
 import { AuthAside, AuthHeading, AuthLayout } from "~/shell/auth-layout";
 import { Alert, AlertTitle } from "~/ui/primitives/alert";
@@ -18,12 +20,12 @@ export const meta = () => {
 };
 
 /**
- * Registration is open. This replaced /setup, which was gated to the first
- * account on the instance: anyone who can reach the sign-in page can now create
- * one, and there is nothing else in front of it — no email verification and no
- * invite, only the per-client attempt limit it shares with /signin. A
- * deployment that does not want open registration has to put something in
- * front of it.
+ * Registration is open by default. This replaced /setup, which was gated to
+ * the first account on the instance: anyone who can reach the sign-in page can
+ * create one, and there is nothing else in front of it — no email verification,
+ * only the per-client attempt limit it shares with /signin. A deployment that
+ * does not want that sets AURORA_DISABLE_SIGNUP, which leaves the first account
+ * and invited people as the only ways in. See maySignUp.
  */
 export const signupSchema = z.object({
   firstname: z.string().min(1, "First name is required"),
@@ -49,6 +51,8 @@ function afterSignup(value: unknown) {
   return typeof value === "string" && /^\/invite\/[\w-]+$/.test(value) ? value : "/";
 }
 
+const CLOSED = "Sign-up is closed on this Aurora. Ask the person who runs it for an invite.";
+
 export async function loader({ request }: Route.LoaderArgs) {
   const redirectTo = afterSignup(new URL(request.url).searchParams.get("redirectTo"));
 
@@ -56,7 +60,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     return redirect(redirectTo);
   }
 
-  return { redirectTo };
+  return { redirectTo, closed: !(await maySignUp(redirectTo, inviteIsLive)) };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -71,6 +75,11 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (password !== String(formData.get("confirmPassword") ?? "")) {
     return { error: "Passwords do not match." };
+  }
+
+  // Checked again here: hiding the form does not stop a request made without it.
+  if (!(await maySignUp(afterSignup(formData.get("redirectTo")), inviteIsLive))) {
+    return { error: CLOSED };
   }
 
   const parsed = signupSchema.safeParse({
@@ -104,6 +113,27 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
+function SignUpClosed() {
+  return (
+    <div className="flex flex-col gap-5">
+      <Alert>
+        <CircleAlertIcon />
+        <AlertTitle>{CLOSED}</AlertTitle>
+      </Alert>
+      <p className="text-sm text-muted-foreground">
+        Already have an account?{" "}
+        <Link
+          to="/signin"
+          className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+        >
+          Sign in
+        </Link>
+        .
+      </p>
+    </div>
+  );
+}
+
 export default function SignUp({ loaderData, actionData }: Route.ComponentProps) {
   const navigation = useNavigation();
   const isSubmitting = navigation.formAction?.startsWith("/signup") === true;
@@ -124,7 +154,9 @@ export default function SignUp({ loaderData, actionData }: Route.ComponentProps)
           description="No card, no third party in the middle."
         />
 
-        <Form method="post">
+        {loaderData.closed ? <SignUpClosed /> : null}
+
+        <Form method="post" hidden={loaderData.closed}>
           <input type="hidden" name="redirectTo" value={loaderData.redirectTo} />
           <FieldGroup>
             {actionData?.error && (
