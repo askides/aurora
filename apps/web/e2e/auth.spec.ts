@@ -1,4 +1,5 @@
-import { expect, newAccount, test } from "./support/fixtures";
+import { APP_URL, IP_HEADER } from "./support/env";
+import { expect, newAccount, nextIp, test } from "./support/fixtures";
 
 test.describe("signing up", () => {
   test("creates an account and lands on an empty websites page", async ({ page }) => {
@@ -162,5 +163,53 @@ test.describe("signing in", () => {
     }
 
     await expect(page.getByText("Too many attempts. Wait a minute and try again.")).toBeVisible();
+  });
+});
+
+function signupFields(account: ReturnType<typeof newAccount>) {
+  return {
+    firstname: account.firstname,
+    lastname: account.lastname,
+    email: account.email,
+    password: account.password,
+    confirmPassword: account.password,
+  };
+}
+
+/**
+ * What every install behind an HTTPS proxy looks like from inside: the browser
+ * says the page is on https, the proxy speaks plain http to Aurora and says so
+ * in X-Forwarded-Proto. React Router refuses a form post whose Origin is not
+ * the address the request arrived on, so unless the server believes the proxy,
+ * nobody behind one can sign up or sign in.
+ */
+test.describe("behind a proxy that terminates https", () => {
+  test("accepts a form posted from the https address", async ({ request }) => {
+    const response = await request.post("/signup", {
+      form: signupFields(newAccount()),
+      maxRedirects: 0,
+      headers: {
+        Origin: APP_URL.replace("http://", "https://"),
+        "X-Forwarded-Proto": "https",
+        [IP_HEADER]: nextIp(),
+      },
+    });
+
+    expect(response.status()).toBe(302);
+    expect(response.headers().location).toBe("/");
+  });
+
+  test("still refuses a form posted from another site", async ({ request }) => {
+    const response = await request.post("/signup", {
+      form: signupFields(newAccount()),
+      maxRedirects: 0,
+      headers: {
+        Origin: "https://elsewhere.example",
+        "X-Forwarded-Proto": "https",
+        [IP_HEADER]: nextIp(),
+      },
+    });
+
+    expect(response.status()).toBe(400);
   });
 });

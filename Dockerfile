@@ -45,6 +45,7 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/apps/web/node_modules ./apps/web/node_modules
 COPY --from=build /app/apps/web/build ./apps/web/build
 COPY --from=build /app/apps/web/package.json ./apps/web/package.json
+COPY apps/web/server.mjs ./apps/web/server.mjs
 # The script that creates and upgrades the tables at start, and its migrations.
 COPY apps/web/app/platform/db/migrate.mjs ./apps/web/app/platform/db/migrate.mjs
 COPY apps/web/app/platform/db/migrations ./apps/web/app/platform/db/migrations
@@ -66,4 +67,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
 # Migrate, then serve. `exec` hands the shell's place to the server, so it is
 # the process that receives the container's stop signal. A failed migration
 # stops here and the container exits rather than serving a half-built schema.
-CMD ["sh", "-c", "node app/platform/db/migrate.mjs && exec node ./node_modules/@react-router/serve/bin.cjs ./build/server/index.js"]
+CMD ["sh", "-c", "node app/platform/db/migrate.mjs && exec node --enable-source-maps server.mjs"]

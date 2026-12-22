@@ -24,7 +24,7 @@ import { APP_PORT, COUNTRY_HEADER, IP_HEADER } from "./env";
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SERVER_BUILD = resolve(WEB, "build/server/index.js");
-const SERVE_BIN = resolve(WEB, "node_modules/@react-router/serve/bin.cjs");
+const SERVER = resolve(WEB, "server.mjs");
 const ENV_FILE = resolve(WEB, ".env");
 const SCRATCH = "aurora_e2e";
 
@@ -62,7 +62,7 @@ await client.connect();
 await migrate(drizzle(client), { migrationsFolder: resolve(WEB, "app/platform/db/migrations") });
 await client.end();
 
-const server = spawn(process.execPath, [SERVE_BIN, SERVER_BUILD], {
+const server = spawn(process.execPath, [SERVER], {
   cwd: WEB,
   stdio: "inherit",
   env: {

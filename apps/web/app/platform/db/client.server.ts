@@ -77,8 +77,8 @@ let closesOnStop = false;
 /**
  * Lets the process end when it is asked to stop.
  *
- * react-router-serve answers SIGTERM by closing its listener and then waits for
- * the event loop to empty, which idle database connections never let it do:
+ * The server answers SIGTERM by closing its listener and then waits for the
+ * event loop to empty, which idle database connections never let it do:
  * `docker stop` sat out its full timeout and killed the server mid-request.
  * Ending a pool waits for the queries in flight and takes no new ones, so the
  * requests being answered finish and the process exits on its own. The timer
