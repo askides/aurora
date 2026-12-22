@@ -122,6 +122,11 @@ cover pages, referrers, acquisition channels, countries, browsers, operating
 systems, devices, languages and the full set of UTM parameters, plus custom
 events with their props and revenue.
 
+A range picked on the calendar is written into the address as two days in the
+chosen timezone, `?from=2026-03-01&to=2026-03-07`, the last one included, so a
+link can be read and edited by hand. `from` and `to` also take epoch
+milliseconds for a window that is not whole days.
+
 Click any row in a panel to filter the whole dashboard by it; filters stack,
 stay in the URL, and acquisition filters (channel, referrer, UTM) keep every
 page of the visits that arrived that way.
@@ -195,9 +200,7 @@ curl -H "Authorization: Bearer aur_..." \
 `/api/v1/sites` lists your sites and the ones shared with you.
 `/api/v1/sites/:id/stats` returns everything the dashboard shows as JSON and
 takes the dashboard's own query parameters, so the query string of any
-dashboard URL works as is. For a fixed window, pass two days in the `tz` zone,
-`from=2026-03-01&to=2026-03-07`, the last one included; `from` and `to` also
-take epoch milliseconds for a window that is not whole days. A key reads every site its owner can open, is shown
+dashboard URL works as is. A key reads every site its owner can open, is shown
 once when it is created, and is stored only as a hash.
 Errors are JSON too: `{"error": "..."}` with a 400, 401 or 404.
 
