@@ -95,11 +95,8 @@ function SaveButton({ intent }: { intent: string }) {
   );
 }
 
-<<<<<<< HEAD
 const GENERAL_FORM = "website-general";
 
-=======
->>>>>>> origin/main
 /** Name, address and sharing. Saved on its own, apart from the exclusions. */
 export function GeneralForm({
   values = NO_VALUES,
@@ -125,11 +122,7 @@ export function GeneralForm({
   }, [shareLink]);
 
   return (
-<<<<<<< HEAD
     <Form method="post" id={GENERAL_FORM} className="flex flex-col gap-4">
-=======
-    <Form method="post" className="flex flex-col gap-4">
->>>>>>> origin/main
       <input type="hidden" name="intent" value="general" />
       <FormError error={error} />
 
