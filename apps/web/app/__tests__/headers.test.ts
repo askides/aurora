@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("~/features/sites/server/access.server", () => {
-  return { requireWebsiteAccess: vi.fn() };
+  return { requireSharedWebsite: vi.fn() };
 });
 
 vi.mock("~/features/analytics/server/loader.server", () => {

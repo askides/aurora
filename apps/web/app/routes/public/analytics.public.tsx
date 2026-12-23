@@ -1,9 +1,8 @@
 import { ArrowUpRightIcon } from "lucide-react";
 import { useEffect } from "react";
-import { loadDashboard } from "~/features/analytics/server/loader.server";
 import { limitPublicReads, loadPublicDashboard } from "~/features/analytics/server/public.server";
 import { AnalyticsDashboard } from "~/features/analytics/ui/dashboard";
-import { requireWebsiteAccess } from "~/features/sites/server/access.server";
+import { requireSharedWebsite } from "~/features/sites/server/access.server";
 import { embedOptions } from "~/features/sites/shared/embed";
 import { PublicShell } from "~/shell/public-shell";
 import {
@@ -34,23 +33,17 @@ export const headers: Route.HeadersFunction = ({ parentHeaders }) => {
 };
 
 /**
- * Public read-only dashboard. requireWebsiteAccess allows anonymous access only
- * when the website is flagged public, so the route needs no isPublic prop
- * threading — the check happens before anything renders.
+ * Public read-only dashboard, opened by the site's share link. The link stops
+ * working when sharing is switched off or a new link is made.
  */
 export async function loader({ request, params }: Route.LoaderArgs) {
   limitPublicReads(request);
 
-  const website = await requireWebsiteAccess(request, params.id);
+  const website = await requireSharedWebsite(params.token);
   const url = new URL(request.url);
 
-  // A private site opened here by a member is theirs alone, and is not kept.
-  const dashboard = website.is_public
-    ? loadPublicDashboard(params.id, url)
-    : loadDashboard(params.id, url);
-
   return {
-    ...(await dashboard),
+    ...(await loadPublicDashboard(website.id, url)),
     ...embedOptions(url.searchParams),
     // Only the two fields the header shows are serialised: the rest of the row
     // (owner id, flags, timestamps) has no business reaching an anonymous
@@ -105,7 +98,7 @@ export default function PublicAnalytics({ loaderData, params }: Route.ComponentP
           transparent ? "bg-transparent" : "min-h-svh bg-background",
         )}
       >
-        <AnalyticsDashboard data={loaderData} exportPath={`/websites/${params.id}/export.csv`} />
+        <AnalyticsDashboard data={loaderData} exportPath={`/share/${params.token}/export.csv`} />
         <p className="text-xs text-muted-foreground">
           {website.name} statistics by{" "}
           <a
@@ -142,7 +135,7 @@ export default function PublicAnalytics({ loaderData, params }: Route.ComponentP
           </PageHeading>
         </PageHeader>
 
-        <AnalyticsDashboard data={loaderData} exportPath={`/websites/${params.id}/export.csv`} />
+        <AnalyticsDashboard data={loaderData} exportPath={`/share/${params.token}/export.csv`} />
       </Page>
     </PublicShell>
   );
