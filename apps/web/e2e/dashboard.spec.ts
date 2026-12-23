@@ -117,6 +117,16 @@ test.describe("dashboard", () => {
     );
     await expect(stat(page, "Pageviews")).toHaveText("0");
 
+    // Picked on the calendar, the address names the days, the last one included.
+    await ranges.getByRole("button", { name: "Jan 1 – Jan 30" }).click();
+    await page.getByRole("button", { name: /January 12th, 2024/ }).click();
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(page).toHaveURL(/from=2024-01-01&to=2024-01-12/);
+    await expect(ranges.getByRole("button", { name: "Jan 1 – Jan 12" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
     // One that reaches today has all of it.
     await page.goto(
       dashboardUrl(site, {

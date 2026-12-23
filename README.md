@@ -124,6 +124,11 @@ cover pages, referrers, acquisition channels, countries, browsers, operating
 systems, devices, languages and the full set of UTM parameters, plus custom
 events with their props and revenue.
 
+A range picked on the calendar is written into the address as two days in the
+chosen timezone, `?from=2026-03-01&to=2026-03-07`, the last one included, so a
+link can be read and edited by hand. `from` and `to` also take epoch
+milliseconds for a window that is not whole days.
+
 Click any row in a panel to filter the whole dashboard by it; filters stack,
 stay in the URL, and acquisition filters (channel, referrer, UTM) keep every
 page of the visits that arrived that way.

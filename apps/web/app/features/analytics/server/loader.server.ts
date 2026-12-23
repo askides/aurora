@@ -1,8 +1,18 @@
 import { addRows, addSeries, addStatistics } from "~/features/analytics/server/imported.server";
 import { chartMetricOf, comparesPrevious } from "~/features/analytics/shared/chart";
 import { parseFilters } from "~/features/analytics/shared/filters";
-import { CUSTOM_RANGE, DEFAULT_RANGE, RANGES, rangeKeyOf } from "~/features/analytics/shared/range";
-import { startOfZonedDay, zonedCalendarDay } from "~/features/analytics/shared/timezone";
+import {
+  CUSTOM_RANGE,
+  DEFAULT_RANGE,
+  RANGES,
+  dayOfParam,
+  rangeKeyOf,
+} from "~/features/analytics/shared/range";
+import {
+  endOfZonedDayExclusive,
+  startOfZonedDay,
+  zonedCalendarDay,
+} from "~/features/analytics/shared/timezone";
 import { importedFor, type ImportedWindow } from "~/features/imports/server/queries.server";
 import { isQueryTimeout } from "~/platform/pg-errors.server";
 import * as metrics from "./metrics.server";
@@ -33,11 +43,34 @@ function timestamp(value: string | null) {
 }
 
 /**
+ * `from` and `to` as the two instants they stand for.
+ *
+ * Two calendar days, `?from=2026-03-01&to=2026-03-07`, mean those whole days
+ * in the charted zone, the last one included: what the range picker writes,
+ * and what a person can read and edit in the address. Two counts of epoch
+ * milliseconds are taken as they are, for a caller that needs a window that is
+ * not whole days. One of each is neither.
+ */
+function customBounds(fromParam: string | null, toParam: string | null, tz: string) {
+  const fromDay = dayOfParam(fromParam);
+  const toDay = dayOfParam(toParam);
+
+  if (fromDay && toDay) {
+    return { from: startOfZonedDay(fromDay, tz), to: endOfZonedDayExclusive(toDay, tz) };
+  }
+
+  const from = timestamp(fromParam);
+  const to = timestamp(toParam);
+
+  return from === null || to === null ? null : { from, to };
+}
+
+/**
  * Every filter resolves to a `from`/`to` pair of epoch milliseconds: the
  * presets are just a rolling window ending now, so nothing downstream of here
  * has to know which of the two the URL asked for.
  */
-function resolveWindow(url: URL) {
+function resolveWindow(url: URL, tz: string) {
   const fromParam = url.searchParams.get("from");
   const toParam = url.searchParams.get("to");
 
@@ -75,14 +108,16 @@ function resolveWindow(url: URL) {
     return { range, from: to - RANGES[range].days * DAY_MS, to };
   }
 
-  const from = timestamp(fromParam);
-  const to = timestamp(toParam);
+  const bounds = customBounds(fromParam, toParam, tz);
 
-  if (from === null || to === null) {
-    throw new Response("from and to must both be timestamps in milliseconds", {
-      status: 400,
-    });
+  if (bounds === null) {
+    throw new Response(
+      "from and to must both be days like 2026-03-01, or both timestamps in milliseconds",
+      { status: 400 },
+    );
   }
+
+  const { from, to } = bounds;
 
   // The picker sends the end of the selected day, which is in the future for a
   // range ending today — and further ahead the more the viewer leads the
@@ -211,7 +246,7 @@ export function resolveFilters(url: URL) {
     throw new Response("Invalid time zone", { status: 400 });
   }
 
-  const { range, from, to } = resolveWindow(url);
+  const { range, from, to } = resolveWindow(url, tz);
   const span = to - from;
 
   return {

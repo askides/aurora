@@ -138,7 +138,26 @@ describe("resolveFilters with an explicit window", () => {
     expect(filters.from).toBe(from);
   });
 
+  it("takes from/to as calendar days in the charted zone, the last one included", () => {
+    const filters = resolveFilters(url("?tz=Europe/Rome&from=2026-01-01&to=2026-01-07"));
+
+    expect(filters.range).toBe("CUSTOM");
+    // Rome is an hour ahead of UTC in January.
+    expect(filters.from).toBe(Date.UTC(2025, 11, 31, 23));
+    expect(filters.to).toBe(Date.UTC(2026, 0, 7, 23));
+  });
+
+  it("takes a single day as that whole day", () => {
+    const filters = resolveFilters(url("?from=2026-01-01&to=2026-01-01"));
+
+    expect(filters.to - filters.from).toBe(day);
+    expect(filters.unit).toBe("hour");
+  });
+
   it.each([
+    ["a day beside a timestamp", `?from=2026-01-01&to=${to}`],
+    ["a day that does not exist", "?from=2026-02-30&to=2026-03-02"],
+    ["days in the wrong order", "?from=2026-01-08&to=2026-01-01"],
     ["a half written pair", `?from=${from}`],
     ["a non-numeric bound", `?from=nope&to=${to}`],
     ["a fractional bound", `?from=${from}.5&to=${to}`],
