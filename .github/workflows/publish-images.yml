@@ -65,12 +65,16 @@ jobs:
       # Labels only. Tags are the merge job's business; this one carries
       # org.opencontainers.image.source, which links the package to the
       # repository and is what makes it inherit repository visibility.
-      # `context: git` reads the revision from the checkout, so a release image
-      # is labelled with the release commit rather than the one it ran from.
+      # For a release, `context: git` reads the revision from the checkout, so
+      # the image is labelled with the release commit rather than the one the
+      # workflow ran from. A push to main has to stay on `workflow`: its
+      # checkout is a bare commit with no branch or tag on it, and `git` then
+      # stops the job with "Cannot infer ref from detached HEAD". The commit is
+      # the same either way there.
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          context: git
+          context: ${{ inputs.version && 'git' || 'workflow' }}
           images: ghcr.io/${{ github.repository }}
 
       - id: build

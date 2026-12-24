@@ -45,6 +45,11 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/apps/web/node_modules ./apps/web/node_modules
 COPY --from=build /app/apps/web/build ./apps/web/build
 COPY --from=build /app/apps/web/package.json ./apps/web/package.json
+COPY apps/web/server.mjs ./apps/web/server.mjs
+# The script that creates and upgrades the tables at start, with its
+# migrations, and the one an operator runs to reset a lost password.
+COPY apps/web/app/platform/db/migrate.mjs apps/web/app/platform/db/reset-password.mjs ./apps/web/app/platform/db/
+COPY apps/web/app/platform/db/migrations ./apps/web/app/platform/db/migrations
 COPY package.json pnpm-workspace.yaml ./
 
 WORKDIR /app/apps/web
@@ -55,4 +60,12 @@ WORKDIR /app/apps/web
 USER node
 
 EXPOSE 3000
-CMD ["node", "./node_modules/@react-router/serve/bin.cjs", "./build/server/index.js"]
+
+# Unhealthy when the server or its database stops answering. The start period
+# covers the migrations, which run before the server listens.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT:-3000}/health" || exit 1
+# Migrate, then serve. `exec` hands the shell's place to the server, so it is
+# the process that receives the container's stop signal. A failed migration
+# stops here and the container exits rather than serving a half-built schema.
+CMD ["sh", "-c", "node app/platform/db/migrate.mjs && exec node --enable-source-maps server.mjs"]

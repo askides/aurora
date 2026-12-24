@@ -71,7 +71,7 @@ export const bounded = (max: number) => {
  * The *read* has to be bounded rather than the parse. Every byte-bounded
  * validator above defends the btree and none of them defends the heap: they run
  * after the body is already in memory, and `request.text()` had no cap at all.
- * Nothing upstream supplies one either — `@react-router/serve` mounts
+ * Nothing upstream supplies one either — `server.mjs` mounts
  * compression, express.static and morgan around the handler and no body parser
  * — so one unauthenticated POST could buffer as much as it liked. Content-Length
  * is checked first and the stream is capped regardless, because a chunked

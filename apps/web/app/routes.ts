@@ -43,5 +43,8 @@ export default [
   // The MCP server, for AI assistants, authenticated by the same API keys.
   route("api/mcp", "routes/api/mcp.ts"),
 
+  // Liveness for Docker, orchestrators and uptime monitors. Open to anyone.
+  route("health", "routes/health.ts"),
+
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

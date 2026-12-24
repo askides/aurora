@@ -47,21 +47,53 @@ agent and a server-side salt, never by a stored identifier. The hash input
 rotates daily, so yesterday's visitor id cannot be linked to today's, and
 nothing that leaves the browser can be traced back to a person.
 
-## Quick start with Docker
+## Quick start
+
+You need a server with Docker and a domain that points at it.
+
+```bash
+mkdir aurora && cd aurora
+curl -fsSLO https://raw.githubusercontent.com/askides/aurora/main/deploy/compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/askides/aurora/main/deploy/.env.example
+```
+
+Set your domain and three secrets in `.env`, then:
+
+```bash
+docker compose up -d
+```
+
+That starts Aurora, its Postgres and Caddy, which gets the HTTPS certificate by
+itself. Open `https://your-domain/signup`, create an account, and add a site.
+To try it on your own machine, use `localhost` as the domain.
+
+[Self-hosting Aurora](docs/self-hosting.md) covers the rest: closing sign-up,
+your own proxy or database, upgrades, backups and a lost password.
+
+### Just the image
+
+With a Postgres and an HTTPS proxy of your own. `AURORA_IP_HEADER` names the
+header your proxy puts the visitor's address in; the settings are below:
 
 ```bash
 docker run -d --name aurora -p 3000:3000 \
   -e DATABASE_URL=postgres://user:password@host:5432/aurora \
   -e SESSION_SECRET="$(openssl rand -base64 32)" \
   -e AURORA_SALT="$(openssl rand -base64 32)" \
-  -e AURORA_IP_HEADER=none \
+  -e AURORA_IP_HEADER=x-forwarded-for \
   ghcr.io/askides/aurora:latest
 ```
 
 Images are published for `linux/amd64` and `linux/arm64`. Use `:latest` or pin a
 version (`:4`, `:4.0`, `:4.0.0`); `:edge` tracks `main` and is not stable.
 
-Then open `http://localhost:3000/signup`, create an account, and add a site.
+Aurora creates its tables the first time it starts, and brings them up to date
+whenever you start a newer version, so upgrading is pulling the new image and
+starting it. Take a database backup first.
+
+`GET /health` answers 200 while the server and its database are up and 503
+otherwise, for an uptime monitor or an orchestrator. The image's own health
+check uses it, so `docker ps` shows the container as healthy or not.
 
 ## Configuration
 
@@ -72,6 +104,13 @@ Then open `http://localhost:3000/signup`, create an account, and add a site.
 | `AURORA_SALT`           | yes in production | HMAC salt for visitor ids. Without it they would be derivable by anyone, so boot fails.        |
 | `AURORA_IP_HEADER`      | yes in production | The forwarding header your proxy overwrites, e.g. `cf-connecting-ip`, or `none` with no proxy. |
 | `AURORA_COUNTRY_HEADER` | no                | The header your edge writes the country code into, when it isn't one of the three known ones.  |
+| `AURORA_DISABLE_SIGNUP` | no                | `true` closes sign-up once the first account exists. Invited people can still join.            |
+
+Anyone who can reach your Aurora can create an account on it, and sees only
+their own sites. If the instance is yours alone, or your team's, set
+`AURORA_DISABLE_SIGNUP=true` after creating your account. `/signup` then turns
+strangers away, and the people you invite to a site from its
+settings can still create theirs from the invitation link.
 
 `AURORA_IP_HEADER` deserves a word. Every forwarding header is client-supplied
 until some hop overwrites it, and which hop that is depends on your topology
@@ -81,6 +120,13 @@ forgeable, so in production Aurora refuses to start until you name the header:
 `cf-connecting-ip` behind Cloudflare, `x-real-ip` or `x-forwarded-for` behind
 nginx, Caddy or Traefik. Set it to `none` when nothing is in front of Aurora;
 no header is believed then, and visitors are told apart by browser alone.
+
+The same setting tells Aurora whether to believe the proxy about the address
+and scheme people used (`X-Forwarded-Host`, `X-Forwarded-Proto`). Behind an
+HTTPS proxy it has to, or it refuses every form as coming from another site, so
+do not use `none` there. Make sure your proxy passes the original `Host` and
+sets `X-Forwarded-Proto`; Caddy and Traefik do by default, and
+[the guide](docs/self-hosting.md#using-your-own-proxy) has the nginx lines.
 
 ## Adding the tracker to a site
 
@@ -242,7 +288,9 @@ dashboard's figures and top breakdowns for a window, with filters) and
 }
 ```
 
-Requires Node 20+ and pnpm 10.
+## Development
+
+Requires Node 22 and pnpm 10.
 
 ```bash
 git clone https://github.com/askides/aurora
@@ -272,6 +320,7 @@ against `AURORA_TZDATA`; move them together or neither.
 | `pnpm typecheck`  | Typecheck every workspace package                     |
 | `pnpm lint`       | oxlint                                                |
 | `pnpm format`     | oxfmt                                                 |
+| `pnpm start`      | Apply migrations, then serve the production build     |
 | `pnpm db:migrate` | Apply migrations                                      |
 | `pnpm db:seed`    | Seed sample data                                      |
 | `pnpm db:rollup`  | Build every site's daily totals now                   |
@@ -322,6 +371,10 @@ analytics, api-keys, mcp.
 [oxlint/oxfmt](https://oxc.rs/).
 
 ## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the checks to run and how to
+send a change. Report security problems privately, as [SECURITY.md](SECURITY.md)
+describes.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/) with
 a required scope and an all-lowercase message, enforced by a commit-msg hook and

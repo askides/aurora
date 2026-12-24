@@ -20,6 +20,15 @@ vi.mock("~/features/auth/server/session.server", () => {
   };
 });
 
+// Stubbed for the same reason, and so a test can close sign-up.
+vi.mock("~/features/auth/server/registration.server", () => {
+  return { maySignUp: vi.fn() };
+});
+
+vi.mock("~/features/sites/server/members.server", () => {
+  return { inviteIsLive: vi.fn() };
+});
+
 const { signInSchema, action: signinAction } = await import("../signin");
 const { signupSchema, action: signupAction } = await import("../signup");
 
@@ -37,6 +46,7 @@ const { accountSchema, action: accountAction } = await import("~/routes/app/acco
 const { createUser, getUser, getUserByEmail, updateUser } =
   await import("~/features/auth/server/queries.server");
 
+const { maySignUp } = await import("~/features/auth/server/registration.server");
 const { requireUser } = await import("~/features/auth/server/session.server");
 const { hash } = await import("~/features/auth/server/hash.server");
 const { websiteSchema } = await import("~/features/sites/ui/website-form");
@@ -118,6 +128,22 @@ describe("POST /signup", () => {
     vi.mocked(getUserByEmail).mockReset();
     vi.mocked(getUserByEmail).mockResolvedValue(null);
     vi.mocked(createUser).mockReset();
+    vi.mocked(maySignUp).mockReset();
+    vi.mocked(maySignUp).mockResolvedValue(true);
+  });
+
+  /**
+   * The page hides its form when sign-up is closed, which stops nobody who
+   * posts without it. The action has to refuse on its own account.
+   */
+  it("creates nothing when sign-up is closed, whatever the form says", async () => {
+    vi.mocked(maySignUp).mockResolvedValue(false);
+
+    const answer = await signupAction(signupForm({ ...valid, redirectTo: "/invite/spent" }));
+
+    expect(answer).toEqual({ error: expect.stringContaining("Sign-up is closed") });
+    expect(maySignUp).toHaveBeenCalledWith("/invite/spent", expect.any(Function));
+    expect(createUser).not.toHaveBeenCalled();
   });
 
   it("refuses an address that is already registered", async () => {

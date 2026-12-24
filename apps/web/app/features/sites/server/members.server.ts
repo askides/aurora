@@ -127,6 +127,11 @@ export async function findInvite(token: string) {
   return row ?? null;
 }
 
+/** Whether a token still opens an invite. */
+export async function inviteIsLive(token: string) {
+  return (await findInvite(token)) !== null;
+}
+
 /**
  * Spends the invite and adds `uid` to its site. Deleting the invite first, in
  * the same transaction, is what makes a token work once even when two people

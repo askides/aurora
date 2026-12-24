@@ -4,6 +4,7 @@ import { z } from "zod";
 import { limitAuthAttempts } from "~/features/auth/server/attempts.server";
 import { verify } from "~/features/auth/server/hash.server";
 import { getUserByEmail } from "~/features/auth/server/queries.server";
+import { maySignUp } from "~/features/auth/server/registration.server";
 import {
   createUserSession,
   getCurrentUser,
@@ -11,6 +12,7 @@ import {
 } from "~/features/auth/server/session.server";
 import { twoFactorEnabled } from "~/features/auth/server/two-factor.server";
 import { safeRedirect } from "~/features/auth/shared/redirect";
+import { inviteIsLive } from "~/features/sites/server/members.server";
 import { AuthAside, AuthHeading, AuthLayout } from "~/shell/auth-layout";
 import { Alert, AlertTitle } from "~/ui/primitives/alert";
 import { Button } from "~/ui/primitives/button";
@@ -33,8 +35,12 @@ export async function loader({ request }: Route.LoaderArgs) {
     return redirect("/");
   }
 
+  const redirectTo = safeRedirect(new URL(request.url).searchParams.get("redirectTo"));
+
   return {
-    redirectTo: safeRedirect(new URL(request.url).searchParams.get("redirectTo")),
+    redirectTo,
+    // Not offered when it would only lead to a page saying sign-up is closed.
+    canSignUp: await maySignUp(redirectTo, inviteIsLive),
   };
 }
 
@@ -145,20 +151,22 @@ export default function SignIn({ loaderData, actionData }: Route.ComponentProps)
           </FieldGroup>
         </Form>
 
-        <p className="text-sm text-muted-foreground">
-          Don&apos;t have an account?{" "}
-          <Link
-            to={
-              loaderData.redirectTo.startsWith("/invite/")
-                ? `/signup?${new URLSearchParams({ redirectTo: loaderData.redirectTo })}`
-                : "/signup"
-            }
-            className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
-          >
-            Create one
-          </Link>
-          .
-        </p>
+        {loaderData.canSignUp ? (
+          <p className="text-sm text-muted-foreground">
+            Don&apos;t have an account?{" "}
+            <Link
+              to={
+                loaderData.redirectTo.startsWith("/invite/")
+                  ? `/signup?${new URLSearchParams({ redirectTo: loaderData.redirectTo })}`
+                  : "/signup"
+              }
+              className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+            >
+              Create one
+            </Link>
+            .
+          </p>
+        ) : null}
       </div>
     </AuthLayout>
   );
